@@ -234,6 +234,17 @@ The log line for camera feeds is now *Virtual screen camera feeds ready.*
 - [ ] **Switches:** ON/OFF, battery mode, tank stockpile, vent, door, connector, gear and antenna change the block. ALL OFF asks "SURE? OFF" first. On a server, blocks that aren't yours don't switch.
 - [ ] **After leaving the seat** and coming back, and after changing a screen's app, the screen shows the right thing.
 
+## Script screens: tags and Custom Data (added 2026-11-28)
+
+- [ ] **LCD tag:** name an LCD `LCD [VD:Status]`, set Content to Text and images and type something with a coloured font and an image: *SCRIPT - Status* is in the app list and looks like the LCD (colours, size, alignment), on a curved and a flat layout.
+- [ ] **Script sprites:** a programmable block script that draws sprites (bars, icons, clip rects) to a tagged LCD: the virtual screen matches it and keeps up. The same on the PB's own screen and on a cockpit screen (*screen 2* and so on).
+- [ ] **In-game app:** set a tagged LCD to Scripts and pick Clock or Energy. Note whether it draws when the real LCD is far away or behind you.
+- [ ] **Shapes:** a wide LCD and a square one on 4:3 screens are fitted with their own shape, not stretched, and nothing spills outside.
+- [ ] **Custom Data:** put `[VD:Notes]` and a few lines in any block's Custom Data: *TEXT - Notes* shows them with columns lined up; editing updates it; `[/VD]` ends it.
+- [ ] **Missing:** remove the tag, turn the block off, set Content to No Content: the screen says why.
+- [ ] **Another ship:** the same tags on a second ship show on the same desk.
+- [ ] **On a server:** a tagged screen driven by a script there updates; blocks that aren't yours aren't listed.
+
 ## Mouse wheel zoom on camera screens (added 2026-11-28)
 
 - [ ] With Ctrl+Alt held over a camera group screen, wheel up zooms in and down out; the FOV readout follows; clicks still cycle.

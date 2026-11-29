@@ -222,7 +222,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             AppRow("Screen " + (i + 1), apps, d.Apps[i], key => Desk.SetApp(seat, slot, key));
         }
         Note("Add, remove and place screens on the Layout tab.");
-        if (seat == null) Note("Camera blocks and groups: pick a seat on your ship.");
+        if (seat == null) Note("Cameras and [VD] tags: pick a seat on your ship.");
         EndColumn();
     }
 
@@ -822,7 +822,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         foreach (var a in apps) { keys.Add(a.Key); names.Add(a.Label); }
         int at = keys.FindIndex(k => k.Equals(current ?? "", StringComparison.OrdinalIgnoreCase));
         if (at < 0) { keys.Add(current); names.Add(KnownName(current) + " (not loaded)"); at = keys.Count - 1; }
-        Combo(text, "The app on this screen. Apps from plugins that aren't loaded show \"(not loaded)\".", names, at, i => set(keys[i]), wide, fit: true);
+        Combo(text, "The app on this screen. Apps from plugins that aren't loaded, and tags this ship doesn't have, show \"(not loaded)\".", names, at, i => set(keys[i]), wide, fit: true);
     }
 
     private static string KnownName(string key)
@@ -842,6 +842,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         }
         if (key.StartsWith("dc.view", StringComparison.OrdinalIgnoreCase)) return "DMG - View " + key.Substring(7);
         if (DeskCamera.IsCamera(key)) return "CAM - Camera";
+        if (ScriptScreens.Is(key)) return ScriptScreens.NameOf(key);
         return key;
     }
 

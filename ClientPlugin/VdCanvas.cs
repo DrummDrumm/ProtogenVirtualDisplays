@@ -9,6 +9,7 @@ using VRage.Game.GUI.TextPanel;
 using VRage.Utils;
 using VRageMath;
 using VRageRender;
+using VRageRender.Messages;
 
 namespace ProtogenVirtualDisplays;
 
@@ -74,7 +75,14 @@ internal sealed class VdCanvas
         public float Rotation;
         public string Text;
         public Align Align;
+        // a mirrored LCD screen's own calls (LcdSprite, LcdText, PushClip, PopClip); 0 = the fields above
+        public Kind Kind;
+        public Vector2 Right;
+        public int Font, Width;
+        public MyRenderTextAlignmentEnum Justify;
     }
+
+    private enum Kind { Plain, LcdSprite, LcdText, PushClip, PopClip }
 
     private readonly List<Cmd> cmds = new List<Cmd>();
     private static readonly Dictionary<string, float> lineHeights = new Dictionary<string, float>();
@@ -101,7 +109,9 @@ internal sealed class VdCanvas
     {
         foreach (var c in cmds)
         {
-            if (c.IsText)
+            if (c.Kind != Kind.Plain)
+                ReplayLcd(c, dx, dy, target);
+            else if (c.IsText)
             {
                 float x = c.Rect.X + dx;
                 if (c.Align != Align.Left)
@@ -122,6 +132,41 @@ internal sealed class VdCanvas
             }
         }
     }
+
+    private static void ReplayLcd(in Cmd c, float dx, float dy, string target)
+    {
+        var at = new Vector2(c.Rect.X + dx, c.Rect.Y + dy);
+        switch (c.Kind)
+        {
+            case Kind.LcdSprite:
+                MyRenderProxy.DrawSpriteAtlas(c.Tex, at, Vector2.Zero, Vector2.One, c.Right, Vector2.One, c.Color,
+                                              new Vector2(c.Rect.Width, c.Rect.Height), true, target);
+                break;
+            case Kind.LcdText:
+                MyRenderProxy.DrawStringAligned(c.Font, at, c.Color, c.Text, c.Rect.Width, float.PositiveInfinity, true, target, c.Width, c.Justify);
+                break;
+            case Kind.PushClip:
+                MyRenderProxy.SpriteScissorPush(new Rectangle((int)at.X, (int)at.Y, (int)Math.Ceiling(c.Rect.Width), (int)Math.Ceiling(c.Rect.Height)), target);
+                break;
+            case Kind.PopClip:
+                MyRenderProxy.SpriteScissorPop(target);
+                break;
+        }
+    }
+
+    // The calls the game makes to draw an LCD's sprites, for mirroring one: colours as given (not premultiplied here), as on
+    // the LCD. A clip inside another is cut to both.
+
+    public void LcdSprite(string texture, Vector2 centre, Vector2 halfSize, Vector2 right, Color color) =>
+        cmds.Add(new Cmd { Kind = Kind.LcdSprite, Tex = texture, Rect = new RectangleF(centre.X, centre.Y + OffsetY, halfSize.X, halfSize.Y), Right = right, Color = color });
+
+    public void LcdText(int font, Vector2 position, Color color, string text, float scale, int width, MyRenderTextAlignmentEnum justify) =>
+        cmds.Add(new Cmd { Kind = Kind.LcdText, Font = font, Rect = new RectangleF(position.X, position.Y + OffsetY, scale, 0), Color = color, Text = text, Width = width, Justify = justify });
+
+    public void PushClip(RectangleF rect) =>
+        cmds.Add(new Cmd { Kind = Kind.PushClip, Rect = new RectangleF(rect.X, rect.Y + OffsetY, rect.Width, rect.Height) });
+
+    public void PopClip() => cmds.Add(new Cmd { Kind = Kind.PopClip });
 
     /// <summary>Adds LCD sprites (MySprite, sized for HUD pixels) moved by (dx, dy): pictures handed over by another plugin.</summary>
     public void AddSprites(List<MySprite> sprites, float dx, float dy)

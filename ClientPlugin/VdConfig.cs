@@ -47,10 +47,7 @@ internal static class VdConfig
         get { if (current == null) Load(); return current; }
     }
 
-    private static string StorageRoot =>
-        Path.Combine(string.IsNullOrEmpty(MyFileSystem.UserDataPath)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SpaceEngineers")
-            : MyFileSystem.UserDataPath, "Storage");
+    private static string StorageRoot => Path.Combine(MyFileSystem.UserDataPath, "Storage");
 
     public static string Folder => Path.Combine(StorageRoot, "ProtogenVirtualDisplays");
     public static string FilePath => Path.Combine(Folder, FileName);

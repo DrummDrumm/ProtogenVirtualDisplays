@@ -3,12 +3,16 @@
 A Space Engineers client plugin (Pulsar) that hangs up to twelve **virtual screens** round you in a cockpit, seat or crash
 couch, in first person. Each screen shows an app: a live **camera feed** from a camera block or camera group, the
 **Target View** picture of your locked target, the **Docking Assist** and dock camera (with the Docking Solutions
-plugin), or apps that other plugins and mods add through its API.
+plugin), what **scripts** put on the ship's blocks ([tags and Custom Data](#scripts-tags-and-custom-data)), or apps
+that other plugins and mods add through its API.
 
 It works alone, and with the other Protogen Systems plugins through their APIs (see
 [Working with the other plugins](#working-with-the-other-plugins)).
 
-Client-side only: nothing is sent to the server, and other players see nothing.
+Client-side only: the server needs nothing, and other players don't see your virtual screens. Two things do reach the
+server, as they would from the game's own controls: the switches in the ship and cockpit apps (blocks on or off,
+batteries, tanks, vents, doors, connectors, dampeners, lights, gear, antennas), and the choice of one of this plugin's
+LCD scripts on a real LCD (players without the plugin see that screen blank).
 
 ## Install
 
@@ -151,6 +155,45 @@ Seats you haven't set show the default desk (*Seats not set yet* in the settings
 How the camera feeds are drawn: the game draws its 3D scene once a frame, for your own view only, so a texture made for a feed is never filled (that's why a billboard or offscreen texture shows nothing). Instead, like the Target View plugin's picture-in-picture, this plugin has the game render its scene a second time on the render thread, straight after the main view, from the camera's spot and at the feed's size, and stretches that picture into the screen's place on the frame. The HUD is drawn after the scene, so the screen's frame and the camera's name go on top. Each feed picture costs a whole extra scene render, so feeds are kept cheap: one feed renders per frame (oldest first), at `camfps` pictures a second (default 20, shared by all camera screens), at a few fixed sizes up to `camres`, without flares, SSAO, bloom, new shadow maps, reflection-probe updates, LCD re-rendering or LOD changes; in between, the last picture is redrawn where the screen now is, so it stays put as your head turns. Nothing is sent: it shows only what your own client already has. In first person your own character has no head, so a camera looking back at the seat shows it headless.
 
 How it's drawn: each screen is a flat panel in the cockpit, fixed to the seat at its place on the layout grid and facing your eyes from there. Every frame the screen's picture (this plugin's sprites and the app plugin's, which are moved there while it draws) goes into an offscreen texture of the screen's shape, and the panel is drawn in the scene with that texture, after the game's lighting so the colours are the app's own. So the screens stay put and are seen at an angle as you look round. The texture's sharpness follows the screen's size on your display. Because the panels are in the scene, a cockpit wall or window in front of one hides it: bring the distance in. Camera feeds, the dock camera and the Docking Assist's live picture are on their panels too: each feed is rendered into a texture of its own, copied (opaque) into the picture box on a second panel a few millimetres behind the screen, so the frame and overlay go on top. Only Target View's camera, which that plugin draws straight onto the display, keeps its screen flat to your view where its panel would be.
+
+## Scripts: tags and Custom Data
+
+A virtual screen can show what your scripts put on the ship. The blocks must be on the ship you sit in (or on it by
+rotors, pistons or connectors) and yours to use. Tagged screens and texts appear in the app list of that seat, read about
+once a second. Nothing is written to the blocks or sent to the server.
+
+**Mirror a screen:** put `[VD]` or `[VD:Title]` in the name of a block with screens (an LCD, a cockpit, a programmable
+block), for example `LCD [VD:Fuel]`. *SCRIPT - Fuel* shows a copy of that screen: a script's sprites or text, an in-game
+app, or the text and images set on it, in the screen's own colours and shape. Without a title (`Fuel LCD [VD]`) the
+block's name is used. A block with several screens lists the first, and each other one whose **Content** isn't
+*No Content*, as *SCRIPT - Fuel (screen 2)* and so on. The screen's Content must be set as the script expects
+(*Text and images* for text, *Scripts* with no app picked for sprites).
+
+**Show text from Custom Data:** in any block's Custom Data, a line `[VD:Title]` starts a text, shown as *TEXT - Title*
+in a monospace font, sized to fit. It ends at `[/VD]`, at the next `[section]` line or at the end, so it sits beside a
+script's own settings:
+
+```
+[VD:Status]
+Reactor   OK
+Water     62%
+[/VD]
+```
+
+A programmable block script can write this to its own Custom Data, without needing an LCD:
+
+```csharp
+Me.CustomData = "[VD:Status]\nWater     " + percent + "%\n[/VD]";
+```
+
+That line replaces the block's whole Custom Data, so keep any settings the script has there. On a server every change to
+Custom Data is sent to the players, so write it only when the text changes. Up to 60 lines of 120 characters are shown.
+
+Screens are chosen by **title**, not by block, so another ship with the same tags shows the same desk. Two tagged blocks
+with one title become *Title* and *Title 2*. A screen whose tag isn't on the ship says so.
+
+In-game apps (clock, energy and the like) are drawn by the game itself only while it updates the real screen, so one far
+away or out of view may show an old picture. What a programmable block script draws is copied wherever the block is.
 
 ## Settings window
 

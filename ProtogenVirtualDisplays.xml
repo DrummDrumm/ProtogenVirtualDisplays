@@ -13,9 +13,10 @@
     
     Apps: ship consoles and readouts (power, drives, weapons, comms, services, flight), live feeds from the ship's
     cameras and camera groups, and apps from other plugins such as Docking Solutions and Target View. Many are LCD
-    scripts too. Built with SDX2 in mind; works on any server.
+    scripts too. Tag a block [VD] to show a script's screen on one. Built with SDX2 in mind; works on any server.
     
-    Client-side only: nothing is sent to the server. Unofficial fan project.
+    Client-side only: the server needs nothing. App switches and LCD script picks act like the game's own controls.
+    Unofficial fan project.
   </Description>
   <!-- Only source code in the Directory entries listed in SourceDirectories is compiled. -->
   <SourceDirectories>
@@ -26,5 +27,7 @@
   <!-- Set to the reviewed commit when submitting. -->
   <Commit>0000000000000000000000000000000000000000</Commit>
   <!-- CLR = Pulsar Legacy (.NET Framework 4.8), CoreCLR = Pulsar Interim (.NET 10). -->
-  <Runtimes>CLR;CoreCLR</Runtimes>
+  <Runtimes>CLR,CoreCLR</Runtimes>
+  <!-- Linux and Proton are untested. -->
+  <Platforms>Windows</Platforms>
 </PluginData>

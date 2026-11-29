@@ -53,6 +53,15 @@ internal static class VdHelp
             "- DMG - Hull, Damage log, View 1-4: need the Damage Control plugin (it sets the views' sides in its own settings).\n" +
             "- Other plugins and mods can add their own apps. One that isn't loaded shows \"(not loaded)\" here and a note on its screen."),
 
+        ("SCRIPTS: TAGS AND CUSTOM DATA",
+            "- Tag a block's name with [VD] or [VD:Title] (an LCD, a cockpit, a programmable block): its screen shows up in the app list as SCRIPT - Title, " +
+            "a copy of whatever a script, an in-game app or its own text puts on it.\n" +
+            "- A block with several screens lists each one that has Content set: SCRIPT - Title (screen 2), and so on.\n" +
+            "- Or put text in any block's Custom Data under a line [VD:Title]: it shows as TEXT - Title, in a monospace font, up to [/VD], the next [section] line or the end.\n" +
+            "- Screens are chosen by title, so another ship with the same tags shows the same desk. The tags are read about once a second; " +
+            "blocks must be on your ship (or on it by rotors, pistons or connectors) and yours to use.\n" +
+            "- In-game apps (clock, power and the like) are drawn by the game only while it updates the real screen; scripts in a programmable block work anywhere on the ship."),
+
         ("DISTANCE AND HOW THEY'RE DRAWN",
             "- Distance from your eyes (General tab): for seats without their own distance. A seat's own (0.7-1.5 m) is on the Screens tab.\n" +
             "- The screens are flat panels in the cockpit, drawn after the game's lighting so their colours are their own. Cockpit walls or windows in front of a screen hide it: bring the distance in.\n" +
@@ -76,8 +85,11 @@ internal static class VdHelp
             "- Other plugins: apps and a colour theme through the API."),
 
         ("SERVERS AND TRAFFIC",
-            "Everything runs on your PC. Nothing is sent to the server and other players see nothing. " +
-            "Feeds only show what your own game already has loaded."),
+            "The screens are drawn on your PC: the server needs nothing, and other players don't see your virtual screens. " +
+            "Feeds only show what your own game already has loaded.\n" +
+            "Two things do reach the server, as they would from the game's own controls:\n" +
+            "- The switches in the ship and cockpit apps (blocks on / off, batteries, tanks, vents, doors, connectors, dampeners, lights, gear, antennas).\n" +
+            "- Picking one of this plugin's LCD scripts on a real LCD: the choice is saved like any script, and players without the plugin see that screen blank."),
 
         ("KEYS AND COMMANDS",
             "Ctrl+Alt+V: this window.   Ctrl+Shift+D (or your key): screens on / off in this seat.   Alt: free look.\n" +

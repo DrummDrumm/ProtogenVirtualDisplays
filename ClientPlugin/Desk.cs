@@ -197,7 +197,7 @@ internal static class Desk
 
     /// <summary>A plugin's own app: drawn here, not by an app provider.</summary>
     private static bool Own(string key) =>
-        key.Equals(TargetKey, StringComparison.OrdinalIgnoreCase) || key.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase) || DeskCamera.IsCamera(key) || ShipApps.Is(key);
+        key.Equals(TargetKey, StringComparison.OrdinalIgnoreCase) || key.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase) || DeskCamera.IsCamera(key) || ShipApps.Is(key) || ScriptScreens.Is(key);
 
     // ------------------------------------------------------------------ switching it on
 
@@ -560,7 +560,8 @@ internal static class Desk
         bool detail = false, ship = ShipApps.Is(key);
         // a ship app may be zoomed into one of its panels, or showing its details
         string shown = ship ? ShipNav.Shown(seat, index, key, out detail).ToLowerInvariant() : key;
-        bool ownBack = !detail && ShipApps.OwnBackdrop(shown);
+        bool script = ScriptScreens.Is(key);
+        bool ownBack = script || (!detail && ShipApps.OwnBackdrop(shown));   // a script screen paints its LCD's own colour
         ReactorApp.VdBackdrop = opacity;
         if (!(target && TargetViewLink.Showing) && !(feed && sl.CamStatus == null) && !liveDock && !ownBack && opacity > 0)
         {
@@ -590,6 +591,7 @@ internal static class Desk
                 }
             }
         }
+        else if (script) ScriptScreens.Draw(c, seat, app, W, H, opacity);
         else if (target)
         {
             if (!TargetViewLink.Showing)
@@ -794,7 +796,8 @@ internal static class Desk
 
     /// <summary>
     /// Everything a virtual screen can show: the app providers' apps (other plugins, through the API),
-    /// then Target View's camera, the Docking Assist and dock camera (Docking Solutions), and the ship's camera groups and cameras.
+    /// then Target View's camera, the Docking Assist and dock camera (Docking Solutions), the ship's tagged script screens and texts,
+    /// and its camera groups and cameras.
     /// </summary>
     public static List<(string Key, string Label, string Tip)> Apps(IMyEntity seat = null)
     {
@@ -821,6 +824,9 @@ internal static class Desk
         if (seen.Add(DeskCamera.HubKey))
             list.Add((DeskCamera.HubKey, DeskCamera.Label(DeskCamera.HubKey),
                 "All the ship's camera groups on one screen, with a hotbar: step along it with the toolbar's \"Virtual Screens: next / previous camera group\", and through a group's cameras with \"next / previous camera\""));
+        if (seat is MyCubeBlock tagged)
+            foreach (var a in ScriptScreens.Apps(tagged.CubeGrid))
+                if (seen.Add(a.Key)) list.Add(a);
         if (seat is MyCubeBlock gb)
             foreach (var (name, count) in DeskCamera.Groups(gb.CubeGrid))
             {
@@ -841,7 +847,7 @@ internal static class Desk
     {
         if (DeskCamera.IsCamera(key)) return DeskCamera.Label(key);
         foreach (var a in Apps(seat)) if (a.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) return a.Label;
-        return key;
+        return ScriptScreens.Is(key) ? ScriptScreens.NameOf(key) : key;
     }
 
     private static string FirstApp(IMyEntity seat) => Apps(seat).Select(a => a.Key).FirstOrDefault() ?? TargetKey;
