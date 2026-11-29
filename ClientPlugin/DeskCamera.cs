@@ -577,10 +577,27 @@ internal static class DeskCamera
     private static readonly Feed[] feeds = Enumerable.Range(0, Desk.Slots).Select(_ => new Feed()).ToArray();
     private static int idleFrames;
 
+    private static long mainSize;
+
+    /// <summary>
+    /// The size of the main scene's picture (zero before the first one, or without the renderer hooked). For the main thread:
+    /// the renderer's own resolution is changed for a moment by every camera render (feeds, Target View).
+    /// </summary>
+    public static Vector2I MainSize
+    {
+        get
+        {
+            long v = Interlocked.Read(ref mainSize);
+            return new Vector2I((int)(v >> 32), (int)v);
+        }
+    }
+
     /// <summary>After the main scene: render the feed that's most due, then stretch every feed's picture onto its screen.</summary>
     private static void DrawGameScenePostfix(IRtvBindable renderTarget)
     {
         if (Drawing || renderTarget == null) return;
+        var main = renderTarget.Size;
+        Interlocked.Exchange(ref mainSize, (long)main.X << 32 | (uint)main.Y);
         var reqs = Volatile.Read(ref requests);
         if (reqs.Length == 0)
         {

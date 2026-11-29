@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using Sandbox.Graphics;
 using VRageMath;
 using VRageRender;
 
@@ -91,6 +92,19 @@ internal static class TargetViewLink
     }
 
     /// <summary>
+    /// The display's size as the main thread can trust it. Not the renderer's back buffer resolution: that's whatever is
+    /// being rendered right now (a camera feed's or Target View's own size), which moved the picture off for a frame.
+    /// The smaller of the window and the main scene's picture, so the copy always fits.
+    /// </summary>
+    private static Vector2I DisplaySize()
+    {
+        var full = MyGuiManager.GetFullscreenRectangle();
+        var size = new Vector2I(full.Width, full.Height);
+        var main = DeskCamera.MainSize;
+        return main.X > 0 && main.Y > 0 ? new Vector2I(Math.Min(size.X, main.X), Math.Min(size.Y, main.Y)) : size;
+    }
+
+    /// <summary>
     /// The renderer reads these as they change: the size is first cut to what fits at both spots, then the spot moves, then
     /// the size is set.
     /// </summary>
@@ -115,7 +129,7 @@ internal static class TargetViewLink
             if (at is RectangleF r)
             {
                 if (heldPos == null) { heldPos = (Vector2I)pPos.GetValue(settings); heldSize = (Vector2I)pSize.GetValue(settings); }
-                var (pos, size) = Inside(r, MyRender11.BackBufferResolution);
+                var (pos, size) = Inside(r, DisplaySize());
                 Move(pos, size);
             }
             else if (heldPos != null)
