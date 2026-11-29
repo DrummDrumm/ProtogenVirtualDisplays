@@ -333,6 +333,7 @@ internal static class DeskCamera
     /// <summary>No feeds (the desk isn't drawn this frame: the full-screen dock camera, HUD hidden...).</summary>
     public static void Clear()
     {
+        TargetViewLink.Place(null);   // the screens aren't drawn: Target View's picture is back on the HUD
         pending.Clear();
         if (requests.Length != 0) Volatile.Write(ref requests, Array.Empty<Request>());
     }
@@ -646,6 +647,37 @@ internal static class DeskCamera
         catch (Exception e) { Plugin.Log.Throttled("desk camera feed failed: " + e.Message); }
     }
 
+    private static readonly Feed targetShot = new Feed();
+
+    /// <summary>
+    /// Render thread: Target View's picture (the top-left w x h of its texture) onto these screens' panels (a bit per slot).
+    /// </summary>
+    public static bool TargetPicture(IRtvTexture source, int w, int h, int slots)
+    {
+        if (w < 8 || h < 8 || w > source.Size.X || h > source.Size.Y) return false;
+        var format = source.Rtv.Description.Format;
+        var f = targetShot;
+        if (f.Texture == null || f.W != w || f.H != h || f.Format != format)
+        {
+            if (f.Texture != null) MyManagers.RwTextures.DisposeTex(ref f.Texture);
+            f.Texture = MyManagers.RwTextures.CreateRtv("ProtogenVirtualDisplays.TargetShot", w, h, format);
+            f.W = w; f.H = h; f.Format = format;
+        }
+        var region = new SharpDX.Direct3D11.ResourceRegion { Left = 0, Top = 0, Front = 0, Right = w, Bottom = h, Back = 1 };
+        MyRender11.RC.CopySubresourceRegion(source, 0, region, f.Texture, 0, 0, 0, 0);
+        for (int i = 0; i < Desk.Slots; i++)
+            if ((slots & 1 << i) != 0) ToPanel(i, f);
+        idleFrames = 0;
+        return true;
+    }
+
+    /// <summary>Render thread: Target View drew nothing, so these screens' panels have no picture.</summary>
+    public static void NoTargetPicture(int slots)
+    {
+        for (int i = 0; i < Desk.Slots; i++)
+            if ((slots & 1 << i) != 0) panelReady[i] = false;
+    }
+
     /// <summary>
     /// A panel's camera picture (render thread). The scene render's alpha isn't a coverage (the anti-aliasing keeps the
     /// brightness there), so the picture is copied into a texture of its own cleared opaque, colours only; the panel's
@@ -826,6 +858,7 @@ internal static class DeskCamera
                 if (f.Texture != null) MyManagers.RwTextures.DisposeTex(ref f.Texture);
                 f.Ready = false; f.Key = null;
             }
+            if (targetShot.Texture != null) MyManagers.RwTextures.DisposeTex(ref targetShot.Texture);
             for (int i = 0; i < panelPics.Length; i++)
             {
                 panelReady[i] = false;

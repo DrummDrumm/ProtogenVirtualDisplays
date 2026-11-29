@@ -302,13 +302,20 @@ internal static class Desk
                 var d = centre - cam.Position;
                 double z = Vector3D.Dot(d, cm.Forward);
                 double range = Math.Max(0.15, d.Length());
-                // Target View draws its camera picture itself, into a rect on the display, so that screen is drawn flat,
-                // facing you, where its panel would be (and all of them are when the panels couldn't be set up)
-                bool flat = !SpriteRedirect.Panels || target;
+                // all are drawn flat to your view when the panels couldn't be set up, and so is the Target View screen when
+                // its picture can't be taken onto a panel (it then pastes it into a rect on the display)
+                bool flat = !SpriteRedirect.Panels || (target && !TargetViewLink.CanPanel);
                 if (!flat)
                 {
                     if (z < -Math.Max(wm, hm)) continue;      // behind you
                     DrawPanel(sl, seat, app, i, pl, centre, dir, m.Up, wm, hm, (float)(hm / range * f), opacity);
+                    if (target)
+                    {
+                        // the picture's size on that panel (inside the frame): what Target View renders at
+                        float inset = Math.Max(2, sl.W / 64);
+                        if (pipSlots == 0) pipSize = new Vector2(sl.W - 2 * inset, sl.H - 2 * inset);
+                        pipSlots |= 1 << i;
+                    }
                     continue;
                 }
                 if (z < 0.15) continue;
@@ -370,8 +377,10 @@ internal static class Desk
         finally
         {
             // Target View's picture: on its virtual screen while one shows it, else back where it was
-            TargetViewLink.Place(pipAt);
+            if (pipSlots != 0) TargetViewLink.PlacePanel(pipSlots, pipSize);
+            else TargetViewLink.Place(pipAt);
             pipAt = null;
+            pipSlots = 0;
             // the camera feeds asked for this frame (none = the renderer draws none)
             DeskCamera.End();
         }
@@ -451,6 +460,13 @@ internal static class Desk
             camStatus = live ? null : "";
             picBox = v;
         }
+        bool target = app.Equals(TargetKey, StringComparison.OrdinalIgnoreCase);
+        if (target && TargetViewLink.Showing && !TargetViewLink.Busy)
+        {
+            float inset = Math.Max(2, w / 64);
+            camStatus = null;
+            picBox = new Vector4(inset, inset, w - 2 * inset, h - 2 * inset);
+        }
         bool ext = camStatus == null && VdApi.CameraOverlay != null && DeskCamera.IsCamera(app) && !dockCam && frame - sl.ExtFailed > 60;
         if (live || sl.App != app || sl.W != w || sl.H != h || sl.Opacity != opacity || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion || sl.ExtOverlay != ext || frame - sl.RecordedFrame >= 10)
         {
@@ -464,6 +480,7 @@ internal static class Desk
         try
         {
             if (ext && !DrawCameraOverlay(seat, app, i, 0, 0, w, h)) sl.ExtFailed = frame; // drew nothing: the plain overlay for a second
+            if (target && camStatus == null) DrawTargetOverlay(picBox);
             if (!Own(app) && !DrawProvided(seat, app, i, new Vector4(0, 0, w, h), opacity / 100f)) sl.Missing.Replay(0, 0, mat);
         }
         finally { SpriteRedirect.Target = null; }
@@ -491,6 +508,8 @@ internal static class Desk
     }
 
     private static RectangleF? pipAt;
+    private static int pipSlots;
+    private static Vector2 pipSize;
     /// <summary>Bumped when the theme changes, so the screens are recorded again.</summary>
     private static int themeVersion => VdTheme.Main.PackedValue.GetHashCode() ^ VdTheme.Background.PackedValue.GetHashCode() * 31 ^ (VdTheme.Font ?? "").GetHashCode();
 
@@ -521,6 +540,14 @@ internal static class Desk
             Plugin.Log.Throttled(VdApi.CameraOverlayName + " camera overlay failed: " + e.Message);
             return false;
         }
+    }
+
+    /// <summary>Camera Overlays' overlay over the target camera's picture on a panel (on a flat screen it draws its own).</summary>
+    private static void DrawTargetOverlay(Vector4 box)
+    {
+        if (VdApi.TargetOverlay == null) return;
+        try { VdApi.TargetOverlay(box); }
+        catch (Exception e) { Plugin.Log.Throttled(VdApi.TargetOverlayName + " target overlay failed: " + e.Message); }
     }
 
     /// <summary>Somewhere off the display, for Target View's picture while its screen is out of sight.</summary>
@@ -563,7 +590,7 @@ internal static class Desk
         bool script = ScriptScreens.Is(key);
         bool ownBack = script || (!detail && ShipApps.OwnBackdrop(shown));   // a script screen paints its LCD's own colour
         ReactorApp.VdBackdrop = opacity;
-        if (!(target && TargetViewLink.Showing) && !(feed && sl.CamStatus == null) && !liveDock && !ownBack && opacity > 0)
+        if (!(target && TargetViewLink.Showing && !(TargetViewLink.CanPanel && TargetViewLink.Busy)) && !(feed && sl.CamStatus == null) && !liveDock && !ownBack && opacity > 0)
         {
             // one rect, the theme's background over black, so its opacity is exactly the setting
             var bg = VdTheme.Background;
@@ -596,6 +623,8 @@ internal static class Desk
         {
             if (!TargetViewLink.Showing)
                 Message(c, W, H, "TARGET CAMERA", TargetViewLink.Present ? "No target locked" : "Target View plugin not loaded");
+            else if (TargetViewLink.CanPanel && TargetViewLink.Busy)
+                Message(c, W, H, "TARGET CAMERA", "On your HUD while you zoom or aim");
         }
         else if (feed)
         {

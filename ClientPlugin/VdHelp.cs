@@ -47,7 +47,7 @@ internal static class VdHelp
             "- Cockpit apps: with the mouse key held, click their dampener, light, gear or connector and antenna keys (as Z, L, P and O).\n" +
             "- Clicking: hold Ctrl+Alt (the cursor key all the Protogen plugins share; change it in the settings) for a mouse cursor, then click a hotbar slot, a camera's mark above it, or a group screen's picture " +
             "(left: next camera, right: the one before). The mouse wheel over a camera's screen zooms its picture (up: in). Let go to return to the game.\n" +
-            "- CAM - Target camera: the Target View plugin's picture of your locked target, moved onto this screen.\n" +
+            "- CAM - Target camera: the Target View plugin's picture of your locked target, on this screen. It's on your HUD while you zoom it or aim in it.\n" +
             "- DOCK - Docking Assist and CAM - Dock camera: need the Docking Solutions plugin.\n" +
             "- MAP - System map, Route, Route info: need the SDX2 System Map plugin.\n" +
             "- DMG - Hull, Damage log, View 1-4: need the Damage Control plugin (it sets the views' sides in its own settings).\n" +
@@ -65,7 +65,7 @@ internal static class VdHelp
         ("DISTANCE AND HOW THEY'RE DRAWN",
             "- Distance from your eyes (General tab): for seats without their own distance. A seat's own (0.7-1.5 m) is on the Screens tab.\n" +
             "- The screens are flat panels in the cockpit, drawn after the game's lighting so their colours are their own. Cockpit walls or windows in front of a screen hide it: bring the distance in.\n" +
-            "- Camera feeds, the dock camera and the Docking Assist's live picture hang on their panels too: the picture sits just behind the screen's frame and overlay. Only Target View's camera is drawn by that plugin straight onto the display, so its screen stays flat to your view where its panel would be.\n" +
+            "- Camera feeds, the dock camera and the Docking Assist's live picture hang on their panels too: the picture sits just behind the screen's frame and overlay. So is Target View's camera.\n" +
             "- Hide with the game's HUD: the screens go with Tab and the minimal HUD."),
 
         ("CAMERA FEEDS AND FRAME RATE",
@@ -78,7 +78,7 @@ internal static class VdHelp
         ("WORKING WITH THE OTHER PLUGINS",
             "Every link is optional; whatever isn't loaded, the rest keeps working. WORKS WITH on the General tab shows what's found.\n" +
             "- Docking Solutions: the dock apps, and the screens step aside while its full-screen dock camera is up.\n" +
-            "- Target View: its picture moves onto the screen while it's in view, and back to its usual spot when the screens go.\n" +
+            "- Target View: its picture shows on the screen while it's in view, and is back in its usual spot when the screens go.\n" +
             "- Camera Overlays: its overlay (frame, range, crosshair and camera details, as set in its own settings) replaces the plain frame on camera screens.\n" +
             "- SDX2 System Map: the map, route and route info apps.\n" +
             "- Damage Control: the hull, damage log and view apps.\n" +

@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using HarmonyLib;
 using Sandbox.Graphics;
+using VRage.Render11.Resources;
 using VRageMath;
 using VRageRender;
 
@@ -9,8 +12,10 @@ namespace ProtogenVirtualDisplays;
 
 /// <summary>
 /// The Target View plugin (StarCpt, on PluginHub), if it's loaded: whether its picture-in-picture shows, read from its own
-/// settings and state (reflection, nothing patched), and moving that picture onto a virtual screen while one shows
-/// "CAM - Target camera". Only its live settings change, never its file, and its own spot comes back when the desk is off.
+/// settings and state (reflection), and putting that picture on a virtual screen while one shows "CAM - Target camera":
+/// onto the screen's panel (a patch on its draw takes the picture before it's pasted onto the display), or, when panels
+/// aren't available, by moving its picture over a flat screen. While you zoom or aim it's left on your HUD, as it does
+/// those there. Only its live settings change, never its file, and its own spot comes back when the desk is off.
 /// Client-side only: it's a camera view of the target you have locked.
 /// </summary>
 internal static class TargetViewLink
@@ -19,7 +24,15 @@ internal static class TargetViewLink
     private static int frame;
     private static object settings;
     private static PropertyInfo pPos, pSize, pEnabled;
-    private static FieldInfo fTarget, fControlled, fViewport;
+    private static FieldInfo fTarget, fControlled, fViewport, fZoom, fZoomAmount;
+    private static PropertyInfo pPainting;
+    private static readonly Harmony harmony = new Harmony("ProtogenVirtualDisplays.TargetView");
+    private static bool patched;
+    /// <summary>The screens (a bit per slot) whose panels take the picture; the render thread reads it.</summary>
+    private static int panelSlots;
+
+    /// <summary>The picture can go onto a panel fixed in the cockpit, like the other screens.</summary>
+    public static bool CanPanel => patched && SpriteRedirect.Panels && settings != null;
 
     /// <summary>Target View is loaded and turned on.</summary>
     public static bool Present { get; private set; }
@@ -28,6 +41,29 @@ internal static class TargetViewLink
 
     /// <summary>Its picture is on a virtual screen now (put back where it was when the screens go).</summary>
     public static bool Held => heldPos != null;
+
+    /// <summary>You're zooming its view or aiming in it: it draws that on your HUD, so the panel leaves it there.</summary>
+    public static bool Busy
+    {
+        get
+        {
+            try
+            {
+                return fZoom?.GetValue(null) is true || (fZoomAmount?.GetValue(null) is float z && z > 0) || pPainting?.GetValue(null) is true;
+            }
+            catch { return false; }
+        }
+    }
+
+    /// <summary>From Plugin.Init: patched before the first frame when Target View is loaded by then.</summary>
+    public static void Init() => Find();
+
+    public static void Dispose()
+    {
+        Volatile.Write(ref panelSlots, 0);
+        try { harmony.UnpatchAll(harmony.Id); } catch { }
+        patched = false;
+    }
 
     public static void Update()
     {
@@ -68,12 +104,83 @@ internal static class TargetViewLink
             const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
             fTarget = mgr?.GetField("_target", any); fControlled = mgr?.GetField("_controlled", any); fViewport = mgr?.GetField("_lastViewport", any);
             if (pPos == null || pSize == null) { settings = null; return; }
+            fZoom = mgr?.GetField("_zoom", any); fZoomAmount = mgr?.GetField("_zoomAmount", any); pPainting = mgr?.GetProperty("IsPainting", any);
+            Patch(mgr);
             Plugin.Log.Write("Target View found: CAM - Target camera can show its picture on a virtual screen.");
         }
         catch (Exception e) { Plugin.Log.Write("Target View lookup failed: " + e.Message); settings = null; }
     }
 
+    private static void Patch(Type manager)
+    {
+        if (patched) return;
+        try
+        {
+            var draw = manager == null ? null : AccessTools.Method(manager, "Draw");
+            var p = draw?.GetParameters();
+            if (p == null || p.Length != 3 || p[1].Name != "targetViewTexture" || p[2].Name != "targetViewViewport")
+            {
+                Plugin.Log.Write("Target View: not the version this was written for, its screen stays flat to your view.");
+                return;
+            }
+            // first, so others that draw on its window (Camera Overlays) see there's no window when the panel took it
+            harmony.Patch(draw, postfix: new HarmonyMethod(typeof(TargetViewLink), nameof(Drawn)) { priority = Priority.First });
+            patched = true;
+        }
+        catch (Exception e) { Plugin.Log.Write("Target View: its screen stays flat to your view (" + e.Message + ")"); }
+    }
+
+    /// <summary>
+    /// Render thread, after Target View rendered its picture: onto the panels instead of the display. Reporting "nothing
+    /// drawn" stops Target View pasting it.
+    /// </summary>
+    private static void Drawn(ref bool __result, ref IBorrowedRtvTexture targetViewTexture, MyViewport targetViewViewport)
+    {
+        int slots = Volatile.Read(ref panelSlots);
+        if (slots == 0 || Busy) return;
+        try
+        {
+            if (!__result || targetViewTexture == null)
+            {
+                // no picture this frame (target too close or far): black, not the last one frozen on the screen
+                if (!DeskCamera.Drawing) DeskCamera.NoTargetPicture(slots);
+                return;
+            }
+            if (!DeskCamera.TargetPicture(targetViewTexture, (int)targetViewViewport.Width, (int)targetViewViewport.Height, slots)) return;
+            targetViewTexture.Release();
+            targetViewTexture = null;
+            __result = false;
+        }
+        catch (Exception e) { Plugin.Log.Throttled("Target View on a panel failed: " + e.Message); }
+    }
+
     private static Vector2I? heldPos, heldSize;
+
+    private static void Hold()
+    {
+        if (heldPos == null) { heldPos = (Vector2I)pPos.GetValue(settings); heldSize = (Vector2I)pSize.GetValue(settings); }
+    }
+
+    /// <summary>
+    /// The target camera on panels: Target View renders at the panel's picture size (from a spot well inside the display,
+    /// which it needs to render at all), and the picture goes to these screens. While you zoom or aim it's given back.
+    /// </summary>
+    public static void PlacePanel(int slots, Vector2 size)
+    {
+        if (Busy) { Place(null); return; }
+        if (settings == null || pPos == null || pSize == null) return;
+        try
+        {
+            var display = DisplaySize();
+            float fit = Math.Min(1f, Math.Min((display.X - 2 * Edge) / size.X, (display.Y - 2 * Edge) / size.Y));
+            var to = new Vector2I((int)(size.X * fit), (int)(size.Y * fit));
+            if (to.X < 40 || to.Y < 40) { Place(null); return; }
+            Hold();
+            Move(new Vector2I(Edge, Edge), to);
+            Volatile.Write(ref panelSlots, slots);
+        }
+        catch (Exception e) { Plugin.Log.Throttled("Target View placing failed: " + e.Message); }
+    }
 
     /// <summary>How far inside the display's edges the picture is kept: more than a screen moves in one frame.</summary>
     private const int Edge = 32;
@@ -123,12 +230,13 @@ internal static class TargetViewLink
     /// </summary>
     public static void Place(RectangleF? at)
     {
+        Volatile.Write(ref panelSlots, 0);
         if (settings == null || pPos == null || pSize == null) return;
         try
         {
             if (at is RectangleF r)
             {
-                if (heldPos == null) { heldPos = (Vector2I)pPos.GetValue(settings); heldSize = (Vector2I)pSize.GetValue(settings); }
+                Hold();
                 var (pos, size) = Inside(r, DisplaySize());
                 Move(pos, size);
             }

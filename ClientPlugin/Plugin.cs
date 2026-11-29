@@ -24,6 +24,7 @@ public class Plugin : IPlugin
         }
         catch (Exception e) { Log.Write("patching failed, the virtual screens won't draw: " + e); }
         DeskCamera.Init();
+        TargetViewLink.Init();
         VdCursor.Init();
         Desk.MakeMaterials();
     }
@@ -50,6 +51,7 @@ public class Plugin : IPlugin
     {
         try { harmony?.UnpatchAll("ProtogenVirtualDisplays"); } catch { }
         DeskCamera.Dispose();
+        TargetViewLink.Dispose();
         VdCursor.Dispose();
     }
 

@@ -38,6 +38,10 @@ internal static class VdApi
     public static Func<Sandbox.ModAPI.IMyCameraBlock, string, Vector4, float, bool> CameraOverlay;
     public static string CameraOverlayName;
 
+    /// <summary>A plugin that draws over the target camera's picture on a panel: (picture rect) -> drawn.</summary>
+    public static Func<Vector4, bool> TargetOverlay;
+    public static string TargetOverlayName;
+
     /// <summary>
     /// A plugin that hands over pictures of the ship (Protogen Systems Damage Control): (grid, area aspect, cells as Min,Max
     /// pairs) -> null or a picture (see Api/VirtualDisplaysApi.cs SetShipPictures). Null: no ship pictures.
@@ -67,6 +71,7 @@ internal static class VdApi
         loaded = false;
         Providers.Clear();
         CameraOverlay = null; CameraOverlayName = null;
+        TargetOverlay = null; TargetOverlayName = null;
         ShipPictures = null; ShipPicturesName = null;
         VdTheme.Reset();
     }
@@ -96,6 +101,7 @@ internal static class VdApi
         // added within version 1: clients check the key is there
         ["SetCameraOverlay"] = new Action<string, Func<Sandbox.ModAPI.IMyCameraBlock, string, Vector4, float, bool>>(SetCameraOverlay),
         ["SetShipPictures"] = new Action<string, Func<IMyCubeGrid, float, List<Vector3I>, Dictionary<string, object>>>(SetShipPictures),
+        ["SetTargetOverlay"] = new Action<string, Func<Vector4, bool>>(SetTargetOverlay),
         ["CameraView"] = new Func<Sandbox.ModAPI.IMyCameraBlock, MatrixD>(CameraView),
     };
 
@@ -114,6 +120,13 @@ internal static class VdApi
         if (draw == null) { if (name == CameraOverlayName) { CameraOverlay = null; CameraOverlayName = null; } return; }
         if (CameraOverlayName != name) Plugin.Log.Write(name + " draws the camera feeds' overlay");
         CameraOverlay = draw; CameraOverlayName = name;
+    }
+
+    private static void SetTargetOverlay(string name, Func<Vector4, bool> draw)
+    {
+        if (draw == null) { if (name == TargetOverlayName) { TargetOverlay = null; TargetOverlayName = null; } return; }
+        if (TargetOverlayName != name) Plugin.Log.Write(name + " draws the target camera's overlay");
+        TargetOverlay = draw; TargetOverlayName = name;
     }
 
     private static void AddApps(string name, Func<IMyCubeBlock, List<MyTuple<string, string, string>>> apps, Func<IMyCubeBlock, string, int, Vector4, float, bool> draw)
