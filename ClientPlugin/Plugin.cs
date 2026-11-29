@@ -1,0 +1,89 @@
+using System;
+using HarmonyLib;
+using Sandbox.Game.Gui;
+using Sandbox.Game.World;
+using VRage.Plugins;
+using VRage.Utils;
+
+namespace ProtogenVirtualDisplays;
+
+// ReSharper disable once UnusedType.Global
+public class Plugin : IPlugin
+{
+    public const string Name = "Protogen Systems - Virtual Displays";
+    private Harmony harmony;
+
+    [System.Runtime.CompilerServices.MethodImplAttribute(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public void Init(object gameInstance)
+    {
+        try
+        {
+            harmony = new Harmony("ProtogenVirtualDisplays");
+            harmony.PatchAll(typeof(Plugin).Assembly);
+            SpriteRedirect.Patch(harmony);
+        }
+        catch (Exception e) { Log.Write("patching failed, the virtual screens won't draw: " + e); }
+        DeskCamera.Init();
+        VdCursor.Init();
+        Desk.MakeMaterials();
+    }
+
+    public void Update()
+    {
+        try
+        {
+            VdSettingsScreen.CheckHotkey();
+            if (MySession.Static == null) return;
+            ReactorLcd.Update();
+            Desk.Update();
+            VdCursor.Update();
+            DeskCamera.Tick();
+            TargetViewLink.Update();
+        }
+        catch (Exception e) { Log.Throttled("update failed: " + e.Message); }
+    }
+
+    /// <summary>Pulsar's Config button.</summary>
+    public void OpenConfigDialog() => VdSettingsScreen.Open();
+
+    public void Dispose()
+    {
+        try { harmony?.UnpatchAll("ProtogenVirtualDisplays"); } catch { }
+        DeskCamera.Dispose();
+        VdCursor.Dispose();
+    }
+
+    internal static class Log
+    {
+        private static DateTime next;
+        public static void Write(string msg)
+        {
+            try { MyLog.Default?.WriteLineAndConsole("Virtual Displays: " + msg); } catch { }
+        }
+        public static void Throttled(string msg)
+        {
+            if (DateTime.UtcNow < next) return;
+            next = DateTime.UtcNow.AddSeconds(10);
+            Write(msg);
+        }
+    }
+}
+
+/// <summary>The virtual screens are drawn with the HUD, after the game's own scene (and its HUD).</summary>
+[HarmonyPatch(typeof(MyGuiScreenGamePlay), nameof(MyGuiScreenGamePlay.Draw))]
+internal static class GamePlayDrawPatch
+{
+    private static void Postfix(bool __result)
+    {
+        if (!__result) return;
+        try
+        {
+            if (MySession.Static == null || MyHud.CutsceneHud) { DeskCamera.Clear(); return; }
+            if (VdConfig.Current.HideWithGameHud && (!MyHud.IsVisible || MyHud.MinimalHud || MyHud.IsHudMinimal)) { DeskCamera.Clear(); return; }
+            // the full-screen dock camera (Docking Solutions plugin) owns the screen: no virtual screens, no feeds
+            if (DockingLink.Showing) { Desk.Hide(); DeskCamera.Clear(); return; }
+            Desk.Draw();
+        }
+        catch (Exception e) { Plugin.Log.Throttled("draw failed: " + e); }
+    }
+}

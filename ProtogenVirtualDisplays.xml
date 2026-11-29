@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+  <!-- The ID of your plugin, never change this -->
+  <Id>9253B7BE-D518-44D2-9E2C-8139C796EFBC</Id>
+  <RepoId>DrummDrumm/ProtogenVirtualDisplays</RepoId>
+  <FriendlyName>Protogen Systems - Virtual Displays</FriendlyName>
+  <Author>DrummDrumm</Author>
+  <Tooltip>Up to twelve virtual screens in your cockpit, with ship consoles and live camera feeds, set up per seat.</Tooltip>
+  <Description>
+    Virtual Displays hangs up to twelve screens in the cockpit round you while you sit in first person, fixed in place
+    like real screens: hold Alt (free look) to look round at them. Switch them on with Ctrl+Shift+D, the toolbar action,
+    the seat's terminal or /vd, and set each seat's screens in the settings window (Ctrl+Alt+V).
+    
+    Apps: ship consoles and readouts (power, drives, weapons, comms, services, flight), live feeds from the ship's
+    cameras and camera groups, and apps from other plugins such as Docking Solutions and Target View. Many are LCD
+    scripts too. Built with SDX2 in mind; works on any server.
+    
+    Client-side only: nothing is sent to the server. Unofficial fan project.
+  </Description>
+  <!-- Only source code in the Directory entries listed in SourceDirectories is compiled. -->
+  <SourceDirectories>
+    <Directory>ClientPlugin</Directory>
+    <Directory>Shared</Directory>
+    <Directory>Api</Directory>
+  </SourceDirectories>
+  <!-- Set to the reviewed commit when submitting. -->
+  <Commit>0000000000000000000000000000000000000000</Commit>
+  <!-- CLR = Pulsar Legacy (.NET Framework 4.8), CoreCLR = Pulsar Interim (.NET 10). -->
+  <Runtimes>CLR;CoreCLR</Runtimes>
+</PluginData>

@@ -1,0 +1,1080 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Blocks;
+using Sandbox.Game.Gui;
+using Sandbox.Game.World;
+using Sandbox.Graphics;
+using Sandbox.Graphics.GUI;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using VRage.Game;
+using VRage.Input;
+using VRage.ModAPI;
+using VRage.Utils;
+using VRageMath;
+using VRageRender;
+
+namespace ProtogenVirtualDisplays;
+
+/// <summary>
+/// The virtual desk: screens hanging in the cockpit in front of you while you sit in first person, fixed to the seat (not
+/// to the HUD), so you look round at them with free look (hold Alt). Switched on and off per seat with the desk key
+/// (default Ctrl+Shift+D), the cockpit toolbar action, the seat's terminal or /vd; it goes away when you leave the seat.
+///
+/// Each screen runs one app, picked per seat in its terminal ("Virtual Screens"). This plugin's own apps are the camera
+/// feeds (camera blocks, camera groups, the dock camera), Target View's target camera and the Docking Assist (with the
+/// Docking Solutions plugin). Other plugins and mods add theirs through the API (VdApi). The choice
+/// is kept on this PC only.
+///
+/// How it draws: each screen has a spot in the cockpit (an angle from straight ahead and a distance from your eyes). Every
+/// frame that spot is projected to the display with the camera as it is, and the app is drawn there at the size it has at
+/// that distance, so it stays put in the cockpit as you look round. All on this PC; nothing is sent to the server.
+/// </summary>
+internal static class Desk
+{
+    public const int Slots = 12;
+    /// <summary>Target View's picture-in-picture as an app.</summary>
+    public const string TargetKey = "targetview.pip";
+    public const string DockViewKey = "dock.view";
+
+    /// <summary>A flat camera or Target View screen is drawn this much bigger than its panel would be: the size the screens had before they were panels.</summary>
+    private const double SizeBoost = 1.0;
+
+    /// <summary>A seat's desk: where each screen hangs (its place on the layout grid) and the app on each.</summary>
+    public sealed class SeatDesk
+    {
+        /// <summary>The screens' places on the grid, screen 1 first.</summary>
+        public List<ScreenPlace> Layout = new List<ScreenPlace>();
+        public int Count => Layout.Count;
+        /// <summary>How far the screens hang from your eyes in this seat, in metres; below 0 = the /vd distance.</summary>
+        public float Distance = -1;
+        /// <summary>Switched on: the screens show whenever you sit in this seat in first person.</summary>
+        public bool On;
+        /// <summary>The screens' background, 0 (none: the panels float) to 100 (opaque) %.</summary>
+        public int Opacity = 100;
+        public float DistanceOrDefault => Distance > 0 ? Distance : VdConfig.Current.Distance;
+        /// <summary>The ready-made layout last picked (the terminal's Sides / Centre switch).</summary>
+        public bool Centred;
+        public List<string> Apps = new List<string>();
+
+        /// <summary>n screens: the last ones go, or new ones are put wherever there's room.</summary>
+        public void SetCount(int n)
+        {
+            n = Math.Max(1, Math.Min(Slots, n));
+            while (Layout.Count > n) Layout.RemoveAt(Layout.Count - 1);
+            while (Layout.Count < n)
+            {
+                var p = DeskLayout.FreePlace(Layout, 3, ScreenShape.Classic) ?? DeskLayout.FreePlace(Layout, 2, ScreenShape.Classic) ?? DeskLayout.FreePlace(Layout, 1, ScreenShape.Square);
+                if (p == null) break;
+                Layout.Add(p.Value);
+            }
+        }
+
+        /// <summary>Takes screen i away; the screens after it move up one (with their apps).</summary>
+        public void Remove(int i)
+        {
+            if (i < 0 || i >= Layout.Count || Layout.Count <= 1) return;
+            Layout.RemoveAt(i);
+            if (i < Apps.Count) { Apps.RemoveAt(i); Apps.Add(""); }
+        }
+
+        /// <summary>A ready-made layout for the screens there are now.</summary>
+        public void UsePreset(bool centred)
+        {
+            Centred = centred;
+            Layout = DeskLayout.Preset(Math.Max(1, Count), centred);
+        }
+    }
+
+    private sealed class Slot
+    {
+        /// <summary>Under another plugin's app: the screen's backing (and this plugin's own apps).</summary>
+        public readonly VdCanvas Under = new VdCanvas();
+        /// <summary>Shown instead when no plugin draws the app.</summary>
+        public readonly VdCanvas Missing = new VdCanvas();
+        /// <summary>Over everything: the screen's edge.</summary>
+        public readonly VdCanvas Over = new VdCanvas();
+        /// <summary>The Docking Assist's drawing state for this screen (Docking Solutions plugin).</summary>
+        public object DockState;
+        public string App = "";
+        public int RecordedFrame = -1000;
+        public float W, H;
+        /// <summary>A panel's picture height in pixels (its render target's), held through small changes; 0 = drawn flat.</summary>
+        public int TexH;
+        /// <summary>The size the screen is drawn at, held through small changes.</summary>
+        public float Size;
+        public int Opacity = -1;
+        public int ThemeVersion = -1;
+        /// <summary>A camera screen: null while its feed shows, else why it doesn't.</summary>
+        public string CamStatus;
+        /// <summary>Another plugin (Camera Overlays) draws this camera feed's overlay, so the recording leaves the plain one out.</summary>
+        public bool ExtOverlay;
+        /// <summary>The frame Camera Overlays last drew nothing here: the plain overlay for a while.</summary>
+        public int ExtFailed = -1000;
+        // where it was last drawn, for clicking: a panel's place from the camera, or a flat screen's rect on the display
+        public int HitFrame = -1000;
+        public bool HitFlat;
+        public RectangleF HitRect;
+        public Vector3D HitCentre, HitRight, HitUp, HitNormal;
+        public double HitW, HitH;
+    }
+
+    /// <summary>The view the screens were last drawn with: a point on the display back into the cockpit.</summary>
+    private static Vector3D hitForward, hitRight, hitUp;
+    private static double hitFocal;
+    private static Rectangle hitFull;
+
+    private static bool Fresh(int i) => frame - slots[i].HitFrame <= 10 && (DeskCamera.IsGroup(slots[i].App) || DeskCamera.Block(slots[i].App) != null || ShipApps.Is(slots[i].App));
+
+    /// <summary>The thing to click at a point of a screen (its own pixels), the topmost first.</summary>
+    public static bool ZoneAt(int slot, float x, float y, out VdCanvas.ClickZone zone)
+    {
+        var zones = slots[slot].Under.Zones;
+        for (int i = zones.Count - 1; i >= 0; i--)
+            if (zones[i].Rect.Contains(new Vector2(x, y))) { zone = zones[i]; return true; }
+        zone = default;
+        return false;
+    }
+
+    /// <summary>A screen with something to click is showing.</summary>
+    public static bool Clickable => Enumerable.Range(0, Slots).Any(Fresh);
+
+    /// <summary>Records a screen again at the next draw (what's on it changed).</summary>
+    public static void Redraw(int slot) { if (slot >= 0 && slot < Slots) slots[slot].RecordedFrame = -1000; }
+
+    /// <summary>The clickable screen under a point of the display, and the point in that screen's own pixels.</summary>
+    public static bool ScreenAt(Vector2 mouse, out int slot, out string app, out float x, out float y, out float w, out float h)
+    {
+        slot = -1; app = null; x = y = w = h = 0;
+        double sx = mouse.X - hitFull.X - hitFull.Width / 2.0, sy = hitFull.Height / 2.0 - (mouse.Y - hitFull.Y);
+        Vector3D ray = hitForward * hitFocal + hitRight * sx + hitUp * sy;
+        double nearest = double.MaxValue;
+        for (int i = 0; i < Slots; i++)
+        {
+            if (!Fresh(i)) continue;
+            var sl = slots[i];
+            double u, v, at;
+            if (sl.HitFlat)
+            {
+                u = (mouse.X - sl.HitRect.X) / sl.HitRect.Width;
+                v = (mouse.Y - sl.HitRect.Y) / sl.HitRect.Height;
+                at = 0;
+            }
+            else
+            {
+                double towards = Vector3D.Dot(ray, sl.HitNormal);
+                if (towards < 1e-6) continue;
+                at = Vector3D.Dot(sl.HitCentre, sl.HitNormal) / towards;
+                var p = ray * at - sl.HitCentre;
+                u = Vector3D.Dot(p, sl.HitRight) / sl.HitW + 0.5;
+                v = 0.5 - Vector3D.Dot(p, sl.HitUp) / sl.HitH;
+            }
+            if (u < 0 || u > 1 || v < 0 || v > 1 || at > nearest) continue;
+            nearest = at; slot = i; app = sl.App; w = sl.W; h = sl.H; x = (float)(u * sl.W); y = (float)(v * sl.H);
+        }
+        return slot >= 0;
+    }
+
+    private static readonly Slot[] slots = Enumerable.Range(0, Slots).Select(i => new Slot()).ToArray();
+    private static int frame;
+
+    /// <summary>The seat you're in has its virtual screens switched on (they show whenever you sit there, until switched off).</summary>
+    public static bool Open => Seat() is MyCockpit seat && DeskFor(seat).On;
+
+    /// <summary>It's on screen now: switched on, sitting in a cockpit seat, in first person.</summary>
+    public static bool Showing { get; private set; }
+
+    /// <summary>Not drawn this frame (the full-screen dock camera, a world unloading).</summary>
+    public static void Hide()
+    {
+        Showing = false;
+        TargetViewLink.Place(null);
+    }
+
+    /// <summary>A plugin's own app: drawn here, not by an app provider.</summary>
+    private static bool Own(string key) =>
+        key.Equals(TargetKey, StringComparison.OrdinalIgnoreCase) || key.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase) || DeskCamera.IsCamera(key) || ShipApps.Is(key);
+
+    // ------------------------------------------------------------------ switching it on
+
+    /// <summary>Switches the virtual screens of the seat you're in on or off (saved for that seat).</summary>
+    public static string Toggle() => Switch(!Open);
+
+    public static string Switch(bool on)
+    {
+        var seat = Seat();
+        if (seat == null) return "Virtual screens: sit in a cockpit or seat first.";
+        Change(seat, d => d.On = on);
+        if (!on) return "Virtual screens off for this seat.";
+        var desk = DeskFor(seat);
+        int n = desk.Apps.Take(desk.Count).Count(a => a.Length > 0);
+        return n == 0 ? "Virtual screens: none set for this seat. Pick apps in its terminal (Virtual Screens)."
+                      : "Virtual screens: " + n + " screen" + (n == 1 ? "" : "s") + ". Hold Alt and look round; " + KeyName() + " switches them off.";
+    }
+
+    private static string KeyName() => string.IsNullOrWhiteSpace(VdConfig.Current.Key) ? "/vd" : VdConfig.Current.Key;
+
+    /// <summary>The cockpit seat you're sitting in (not a cryo pod), or null.</summary>
+    public static MyCockpit Seat()
+    {
+        var c = MySession.Static?.ControlledEntity as MyCockpit;
+        return c == null || c is MyCryoChamber || c.Closed ? null : c;
+    }
+
+    private static string keyText;
+    private static HotKey? hotKey;
+    private static MyKeys gameKey;
+
+    /// <summary>Every frame: the desk key.</summary>
+    public static void Update()
+    {
+        frame++;
+        var seat = Seat();
+        var input = MyInput.Static;
+        var s = VdConfig.Current;
+        if (input == null || MySession.Static == null) return;
+        if (keyText != s.Key)
+        {
+            keyText = s.Key;
+            hotKey = HotKey.Parse(keyText);
+            gameKey = MyKeys.None;
+            if (hotKey.HasValue && !hotKey.Value.IsNone && !Enum.TryParse(hotKey.Value.Key, true, out gameKey)) gameKey = MyKeys.None;
+        }
+        if (gameKey == MyKeys.None || !hotKey.HasValue || seat == null) return;
+        var focus = MyScreenManager.GetScreenWithFocus();
+        if (!(focus is MyGuiScreenGamePlay) && focus?.GetFriendlyName() != SharedCursor.Name) return;
+        var k = hotKey.Value;
+        if (!input.IsNewKeyPressed(gameKey)) return;
+        if (input.IsAnyCtrlKeyPressed() != k.Ctrl || input.IsAnyAltKeyPressed() != k.Alt || input.IsAnyShiftKeyPressed() != k.Shift) return;
+        MyAPIGateway.Utilities?.ShowNotification(Toggle(), 2000);
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    /// <summary>
+    /// Called with the HUD's draw each frame. Each screen's spot in the cockpit is projected to the display with the camera
+    /// as it is this frame, and the app is drawn there at the size it has at that distance, so it stays put in the cockpit
+    /// as your head turns (and isn't hidden by the cockpit's own walls).
+    /// </summary>
+    public static void Draw()
+    {
+        Showing = false;
+        DeskCamera.Begin();
+        try
+        {
+            if (!Open) return;
+            var seat = Seat();
+            var cam = MySector.MainCamera;
+            if (seat == null || cam == null || !seat.IsInFirstPersonView) return;
+            var desk = DeskFor(seat);
+            var apps = desk.Apps;
+            var layout = desk.Layout;
+            if (apps.Take(layout.Count).All(a => a.Length == 0)) return;
+            Showing = true;
+
+            var s = VdConfig.Current;
+            var m = seat.WorldMatrix;
+            Vector3D eye = seat.GetHeadMatrix(false, false).Translation;
+            float dist = Math.Max(0.4f, Math.Min(2.5f, desk.DistanceOrDefault));
+            var full = MyGuiManager.GetFullscreenRectangle();
+            var cm = cam.WorldMatrix;
+            double f = (full.Height / 2.0) / Math.Tan(cam.FovWithZoom / 2);
+
+            hitForward = cm.Forward; hitRight = cm.Right; hitUp = cm.Up; hitFocal = f; hitFull = full;
+            int opacity = desk.Opacity;
+            for (int i = 0; i < layout.Count && i < Slots; i++)
+            {
+                var sl = slots[i];
+                string app = i < apps.Count ? apps[i] : "";
+                if (app.Length == 0) continue;
+                var pl = layout[i];
+                bool target = app.Equals(TargetKey, StringComparison.OrdinalIgnoreCase);
+                if (target && pipAt == null) pipAt = Offscreen(full);
+                double y = MathHelper.ToRadians(pl.Yaw), p = MathHelper.ToRadians(pl.Pitch);
+                Vector3D dir = Vector3D.Normalize(m.Forward * Math.Cos(p) * Math.Cos(y) + m.Right * Math.Cos(p) * Math.Sin(y) + m.Up * Math.Sin(p));
+                Vector3D centre = eye + dir * dist;
+                // the panel: flat, facing your eyes from where it hangs, upright to the seat, as wide as its angle on the grid
+                double wm = 2 * dist * Math.Tan(MathHelper.ToRadians(pl.AngleW) / 2), hm = wm / pl.Aspect;
+                var d = centre - cam.Position;
+                double z = Vector3D.Dot(d, cm.Forward);
+                double range = Math.Max(0.15, d.Length());
+                // Target View draws its camera picture itself, into a rect on the display, so that screen is drawn flat,
+                // facing you, where its panel would be (and all of them are when the panels couldn't be set up)
+                bool flat = !SpriteRedirect.Panels || target;
+                if (!flat)
+                {
+                    if (z < -Math.Max(wm, hm)) continue;      // behind you
+                    DrawPanel(sl, seat, app, i, pl, centre, dir, m.Up, wm, hm, (float)(hm / range * f), opacity);
+                    continue;
+                }
+                if (z < 0.15) continue;
+                sl.TexH = 0;
+                double sx = full.Width / 2.0 + Vector3D.Dot(d, cm.Right) / z * f, sy = full.Height / 2.0 - Vector3D.Dot(d, cm.Up) / z * f;
+                float w = (float)(wm * SizeBoost / range * f);
+                w = Math.Max(64, (float)Math.Round(w / 16) * 16);   // whole steps, so it isn't redrawn for every pixel
+                // and it keeps its size through small head movements (every size change redraws it, here and in app plugins)
+                if (sl.Size > 0 && Math.Abs(w - sl.Size) < Math.Max(24, sl.Size * 0.06f)) w = sl.Size;
+                sl.Size = w;
+                float h = (float)Math.Round(w / pl.Aspect);
+                float x0 = (float)(full.X + sx - w / 2), y0 = (float)(full.Y + sy - h / 2);
+                if (x0 > full.X + full.Width || y0 > full.Y + full.Height || x0 + w < full.X || y0 + h < full.Y) continue;
+                // Target View draws its camera picture itself: it's moved onto this screen (inside the frame)
+                if (target)
+                {
+                    float inset = Math.Max(2, w / 64);
+                    pipAt = new RectangleF(x0 + inset, y0 + inset, w - 2 * inset, h - 2 * inset);
+                }
+                // a camera feed: rendered by the game's renderer into this rect (inside the frame), under the HUD's sprites
+                string camStatus = null;
+                bool live = false;
+                if (DeskCamera.IsCamera(app))
+                {
+                    float inset = Math.Max(2, w / 64);
+                    float iw = w - 2 * inset, ih = h - 2 * inset;
+                    bool dock = app.Equals(DeskCamera.DockKey, StringComparison.OrdinalIgnoreCase);
+                    camStatus = DeskCamera.Show(i, seat, app, new RectangleF(x0 + inset, y0 + inset, iw, ih), dock ? DockingLink.LensFovY(iw, ih) : 0);
+                    // the dock feed's guidance moves with the ship: drawn again every frame
+                    live = dock && camStatus == null;
+                }
+                // the Docking Assist: the live dock camera picture in its view box, under its wireframes and tunnel
+                else if (app.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    var v = DockingLink.Ready ? DockingLink.Api.AssistViewBox(w, h) : Vector4.Zero;
+                    live = DockingLink.Ready && s.DockFeed && v.Z > 0 &&
+                           DeskCamera.Show(i, seat, DeskCamera.DockKey, new RectangleF(x0 + v.X, y0 + v.Y, v.Z, v.W), DockingLink.LensFovY(v.Z, v.W)) == null;
+                    camStatus = live ? null : "";
+                }
+                // the picture: recorded again about 6 times a second (every frame over a moving dock picture), or when its size changes
+                // a camera block's feed: Camera Overlays (when loaded) draws its overlay over the picture instead of the plain one
+                bool ext = camStatus == null && VdApi.CameraOverlay != null && DeskCamera.IsCamera(app) && !app.Equals(DeskCamera.DockKey, StringComparison.OrdinalIgnoreCase)
+                           && frame - sl.ExtFailed > 60;
+                if (live || sl.App != app || sl.W != w || sl.H != h || sl.Opacity != opacity || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion || sl.ExtOverlay != ext || frame - sl.RecordedFrame >= 10)
+                {
+                    sl.App = app; sl.W = w; sl.H = h; sl.Opacity = opacity; sl.CamStatus = camStatus; sl.ThemeVersion = themeVersion; sl.ExtOverlay = ext;
+                    sl.RecordedFrame = frame;
+                    Record(sl, seat, app, w, h, opacity / 100f, i);
+                }
+                sl.HitFrame = frame; sl.HitFlat = true; sl.HitRect = new RectangleF(x0, y0, w, h);
+                sl.Under.Replay(x0, y0);
+                if (ext && !DrawCameraOverlay(seat, app, i, x0, y0, w, h)) sl.ExtFailed = frame; // drew nothing: the plain overlay for a second
+                // another plugin's app: it draws into the screen's rect itself
+                if (!Own(app) && !DrawProvided(seat, app, i, new Vector4(x0, y0, w, h), opacity / 100f)) sl.Missing.Replay(x0, y0);
+                sl.Over.Replay(x0, y0);
+            }
+        }
+        catch (Exception e) { Showing = false; Plugin.Log.Throttled("virtual screens draw failed: " + e); }
+        finally
+        {
+            // Target View's picture: on its virtual screen while one shows it, else back where it was
+            TargetViewLink.Place(pipAt);
+            pipAt = null;
+            // the camera feeds asked for this frame (none = the renderer draws none)
+            DeskCamera.End();
+        }
+    }
+
+    // ------------------------------------------------------------------ panels fixed in the cockpit
+
+    /// <summary>A panel's picture heights: the materials made for each screen, shape and height.</summary>
+    private static readonly int[] TexHeights = { 256, 384, 512, 768, 1024 };
+
+    private static string MaterialName(int slot, ScreenShape shape, int h) => "ProtogenVD_" + slot + "_" + shape + "_" + h;
+
+    private static bool materialsMade;
+
+    /// <summary>
+    /// A render-target material for every screen, shape and picture height, made once when the plugin loads: each frame a
+    /// panel's sprites are drawn into its material's target, and a billboard with that material shows them in the cockpit.
+    /// </summary>
+    public static void MakeMaterials()
+    {
+        if (materialsMade) return;
+        materialsMade = true;
+        try
+        {
+            for (int i = 0; i < Slots; i++)
+                foreach (ScreenShape shape in Enum.GetValues(typeof(ScreenShape)))
+                    foreach (int h in TexHeights)
+                    {
+                        var id = MyStringId.GetOrCompute(MaterialName(i, shape, h));
+                        int w = (int)Math.Round(h * DeskLayout.ShapeW(shape) / 3f);
+                        MyTransparentMaterials.AddMaterial(new MyTransparentMaterial(id, MyTransparentMaterialTextureType.RenderTarget, null, null, 1f,
+                            false, false, Vector4.One, Vector4.Zero, Vector4.Zero, Vector4.Zero, false, false, targetSize: new Vector2I(w, h)));
+                    }
+            // each screen's camera picture (its texture comes from the feed, so the size here isn't used)
+            for (int i = 0; i < Slots; i++)
+                MyTransparentMaterials.AddMaterial(new MyTransparentMaterial(MyStringId.GetOrCompute(SpriteRedirect.PicturePrefix + i), MyTransparentMaterialTextureType.RenderTarget,
+                    null, null, 1f, false, false, Vector4.One, Vector4.Zero, Vector4.Zero, Vector4.Zero, false, false, targetSize: new Vector2I(4, 3)));
+        }
+        catch (Exception e) { Plugin.Log.Write("screen materials failed: " + e.Message); }
+    }
+
+    /// <summary>
+    /// A screen as a flat panel fixed in the cockpit: its sprites (this plugin's and the app plugin's, moved there by
+    /// SpriteRedirect) are drawn into its render target, and the panel is a billboard with that material, so it stays put
+    /// and is seen at an angle as you look round.
+    /// </summary>
+    private static void DrawPanel(Slot sl, MyCockpit seat, string app, int i, ScreenPlace pl, Vector3D centre, Vector3D dir, Vector3D seatUp, double wm, double hm, float pxH, int opacity)
+    {
+        // how sharp: the height it shows at, in the materials' steps, held through small changes (each change redraws it)
+        int texH = sl.TexH;
+        if (texH == 0 || pxH > texH * 1.25f || pxH < texH * 0.55f)
+        {
+            texH = TexHeights[TexHeights.Length - 1];
+            foreach (int t in TexHeights) if (t >= pxH * 0.9f) { texH = t; break; }
+        }
+        sl.TexH = texH;
+        float w = (float)Math.Round(texH * pl.Aspect), h = texH;
+        string mat = MaterialName(i, pl.Shape, texH);
+        // a camera screen (or the Docking Assist's live dock camera): the feed's picture goes on a second panel just behind
+        // this one, in the box the screen leaves clear for it; null status = the feed shows
+        string camStatus = "";
+        bool live = false;
+        var picBox = Vector4.Zero;
+        bool dockCam = app.Equals(DeskCamera.DockKey, StringComparison.OrdinalIgnoreCase);
+        if (DeskCamera.IsCamera(app))
+        {
+            float inset = Math.Max(2, w / 64), iw = w - 2 * inset, ih = h - 2 * inset;
+            camStatus = DeskCamera.Show(i, seat, app, new RectangleF(0, 0, iw, ih), dockCam ? DockingLink.LensFovY(iw, ih) : 0, true);
+            live = dockCam && camStatus == null;   // the dock camera's guidance moves with the ship
+            picBox = new Vector4(inset, inset, iw, ih);
+        }
+        else if (app.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase))
+        {
+            var v = DockingLink.Ready ? DockingLink.Api.AssistViewBox(w, h) : Vector4.Zero;
+            live = DockingLink.Ready && VdConfig.Current.DockFeed && v.Z > 0 &&
+                   DeskCamera.Show(i, seat, DeskCamera.DockKey, new RectangleF(0, 0, v.Z, v.W), DockingLink.LensFovY(v.Z, v.W), true) == null;
+            camStatus = live ? null : "";
+            picBox = v;
+        }
+        bool ext = camStatus == null && VdApi.CameraOverlay != null && DeskCamera.IsCamera(app) && !dockCam && frame - sl.ExtFailed > 60;
+        if (live || sl.App != app || sl.W != w || sl.H != h || sl.Opacity != opacity || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion || sl.ExtOverlay != ext || frame - sl.RecordedFrame >= 10)
+        {
+            sl.App = app; sl.W = w; sl.H = h; sl.Opacity = opacity; sl.CamStatus = camStatus; sl.ThemeVersion = themeVersion; sl.ExtOverlay = ext;
+            sl.RecordedFrame = frame;
+            Record(sl, seat, app, w, h, opacity / 100f, i);
+        }
+        // the target is filled anew every frame (the renderer keeps a frame's sprites only)
+        sl.Under.Replay(0, 0, mat);
+        SpriteRedirect.Target = mat;
+        try
+        {
+            if (ext && !DrawCameraOverlay(seat, app, i, 0, 0, w, h)) sl.ExtFailed = frame; // drew nothing: the plain overlay for a second
+            if (!Own(app) && !DrawProvided(seat, app, i, new Vector4(0, 0, w, h), opacity / 100f)) sl.Missing.Replay(0, 0, mat);
+        }
+        finally { SpriteRedirect.Target = null; }
+        sl.Over.Replay(0, 0, mat);
+
+        Vector3D up = seatUp - dir * Vector3D.Dot(seatUp, dir);
+        if (up.LengthSquared() < 1e-8) return;
+        up.Normalize();
+        Vector3D right = Vector3D.Cross(dir, up);
+        sl.HitFrame = frame; sl.HitFlat = false; sl.HitCentre = centre - MySector.MainCamera.Position;
+        sl.HitRight = right; sl.HitUp = up; sl.HitNormal = dir; sl.HitW = wm; sl.HitH = hm;
+        // The picture's billboard first, the screen's after it: these billboards (after the scene's post-processing, so their
+        // colours are the sprites' own; cockpit walls in front still hide them) don't write depth and aren't sorted, so the
+        // later one is on top, whatever the distances. The other way round, the picture covered the screen's overlay.
+        if (camStatus == null && picBox.Z > 0 && picBox.W > 0)
+        {
+            // the picture's box on the screen (texture pixels, y down), a few millimetres behind it
+            double cx = (picBox.X + picBox.Z / 2) / w - 0.5, cy = (picBox.Y + picBox.W / 2) / h - 0.5;
+            Vector3D at = centre + right * (cx * wm) - up * (cy * hm) + dir * 0.004;
+            MyTransparentGeometry.AddBillboardOriented(MyStringId.GetOrCompute(SpriteRedirect.PicturePrefix + i), Vector4.One, at, (Vector3)(-right), (Vector3)up,
+                (float)(picBox.Z / w * wm / 2), (float)(picBox.W / h * hm / 2), Vector2.Zero, MyBillboard.BlendTypeEnum.PostPP);
+        }
+        MyTransparentGeometry.AddBillboardOriented(MyStringId.GetOrCompute(mat), Vector4.One, centre, (Vector3)(-right), (Vector3)up,
+            (float)(wm / 2), (float)(hm / 2), Vector2.Zero, MyBillboard.BlendTypeEnum.PostPP);
+    }
+
+    private static RectangleF? pipAt;
+    /// <summary>Bumped when the theme changes, so the screens are recorded again.</summary>
+    private static int themeVersion => VdTheme.Main.PackedValue.GetHashCode() ^ VdTheme.Background.PackedValue.GetHashCode() * 31 ^ (VdTheme.Font ?? "").GetHashCode();
+
+    /// <summary>Asks the app providers, in order, to draw the app; false = none of them knows it.</summary>
+    private static bool DrawProvided(MyCockpit seat, string app, int slot, Vector4 rect, float opacity)
+    {
+        foreach (var p in VdApi.Providers)
+        {
+            try { if (p.Draw(seat, app, slot, rect, opacity)) return true; }
+            catch (Exception e) { Plugin.Log.Throttled(p.Name + " failed to draw " + app + ": " + e.Message); }
+        }
+        return false;
+    }
+
+    /// <summary>Camera Overlays' overlay over a camera block's (or group's) picture; false if it drew nothing.</summary>
+    private static bool DrawCameraOverlay(MyCockpit seat, string app, int index, float x0, float y0, float w, float h)
+    {
+        var cam = DeskCamera.IsGroup(app) ? DeskCamera.Current(seat, index, app).Camera : DeskCamera.Block(app);
+        if (cam == null) return false;
+        string caption = DeskCamera.IsGroup(app) ? DeskCamera.GroupCaption(seat, index, app) : cam.CustomName?.ToString() ?? "CAMERA";
+        float inset = Math.Max(2, w / 64);
+        try
+        {
+            return VdApi.CameraOverlay(cam, caption, new Vector4(x0 + inset, y0 + inset, w - 2 * inset, h - 2 * inset), MathHelper.ToRadians(DeskCamera.FovDegrees(cam)));
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Throttled(VdApi.CameraOverlayName + " camera overlay failed: " + e.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Somewhere off the display, for Target View's picture while its screen is out of sight.</summary>
+    private static RectangleF Offscreen(Rectangle full) => new RectangleF(full.X + full.Width + 100, full.Y + full.Height + 100, 64, 48);
+
+    /// <summary>Corner brackets round a box (a camera feed's frame).</summary>
+    private static void Brackets(VdCanvas c, float x, float y, float w, float h, float th, Color col, float l)
+    {
+        c.Rect(x, y, l, th, col); c.Rect(x, y, th, l, col);
+        c.Rect(x + w - l, y, l, th, col); c.Rect(x + w - th, y, th, l, col);
+        c.Rect(x, y + h - th, l, th, col); c.Rect(x, y + h - l, th, l, col);
+        c.Rect(x + w - l, y + h - th, l, th, col); c.Rect(x + w - th, y + h - l, th, l, col);
+    }
+
+    /// <summary>Two lines in the middle of a screen: a title and why there's nothing else.</summary>
+    private static void Message(VdCanvas c, float W, float H, string title, string msg)
+    {
+        float px = Math.Max(10, H / 12);
+        c.Text(title, W / 2, H / 2 - px * 1.4f, px, VdTheme.Main, Align.Center, false);
+        c.Text(msg, W / 2, H / 2 + px * 0.2f, px * 0.8f, VdTheme.Dim, Align.Center, false);
+    }
+
+    /// <summary>Records one screen into its canvases, like an LCD of W x H pixels.</summary>
+    private static void Record(Slot sl, MyCockpit seat, string app, float W, float H, float opacity, int index)
+    {
+        var c = sl.Under;
+        c.Clear(); sl.Missing.Clear(); sl.Over.Clear();
+        string key = app.ToLowerInvariant();
+        float pad = Math.Max(2, W / 128);
+        bool target = key == TargetKey;
+        bool feed = DeskCamera.IsCamera(key);
+        // the Docking Assist with the live dock picture in its view box: it draws its own backing round it
+        bool liveDock = key == DockViewKey && sl.CamStatus == null;
+        // the screen's backing: opaque like a real screen at 100%, see-through below that; the camera's picture is drawn
+        // by Target View (or our camera feed) under the sprites, so nothing goes over it while it shows
+        // the console-style apps paint their own colour over the whole screen at the same opacity instead
+        bool detail = false, ship = ShipApps.Is(key);
+        // a ship app may be zoomed into one of its panels, or showing its details
+        string shown = ship ? ShipNav.Shown(seat, index, key, out detail).ToLowerInvariant() : key;
+        bool ownBack = !detail && ShipApps.OwnBackdrop(shown);
+        ReactorApp.VdBackdrop = opacity;
+        if (!(target && TargetViewLink.Showing) && !(feed && sl.CamStatus == null) && !liveDock && !ownBack && opacity > 0)
+        {
+            // one rect, the theme's background over black, so its opacity is exactly the setting
+            var bg = VdTheme.Background;
+            float ba = bg.A / 255f;
+            c.Rect(0, 0, W, H, VdTheme.A(new Color((int)(bg.R * ba), (int)(bg.G * ba), (int)(bg.B * ba)), opacity));
+        }
+        if (ship)
+        {
+            ShipNav.Draw(c, sl.Over, seat, index, key, W, H, VdCursor.Screen == index);
+            // what's under the mouse, outlined and named
+            if (VdCursor.Key.Slot == index)
+            {
+                var r = VdCursor.Key.Rect;
+                float th = Math.Max(1, H / 200);
+                sl.Over.Rect(r.X, r.Y, r.Width, th, VdTheme.Text);
+                sl.Over.Rect(r.X, r.Y + r.Height - th, r.Width, th, VdTheme.Text);
+                sl.Over.Rect(r.X, r.Y, th, r.Height, VdTheme.Text);
+                sl.Over.Rect(r.X + r.Width - th, r.Y, th, r.Height, VdTheme.Text);
+                if (VdCursor.Key.Name != null)
+                {
+                    float px = Math.Max(10, Math.Min(18, H / 26));
+                    float tw = Math.Min(r.Width, VdCursor.Key.Name.Length * px * 0.62f + px);
+                    sl.Over.Rect(r.X, r.Y, tw, px * 1.3f, new Color(0, 0, 0, 220));
+                    sl.Over.Text(VdCursor.Key.Name, r.X + px * 0.4f, r.Y + px * 0.15f, px, VdTheme.Text, Align.Left, true);
+                }
+            }
+        }
+        else if (target)
+        {
+            if (!TargetViewLink.Showing)
+                Message(c, W, H, "TARGET CAMERA", TargetViewLink.Present ? "No target locked" : "Target View plugin not loaded");
+        }
+        else if (feed)
+        {
+            string name = key == DeskCamera.DockKey ? "DOCK CAMERA"
+                        : DeskCamera.IsGroup(key) ? DeskCamera.GroupCaption(seat, index, app)
+                        : (DeskCamera.Block(key)?.CustomName?.ToString() ?? "CAMERA").ToUpperInvariant();
+            if (sl.CamStatus != null) Message(c, W, H, name, sl.CamStatus.Length > 0 ? sl.CamStatus : "No picture");
+            else if (key == DeskCamera.DockKey)
+            {
+                // the dock camera's guidance, as on the full-screen dock camera, lined up with the picture
+                float inset = Math.Max(2, W / 64);
+                DockingLink.DrawOverlay(c, seat, inset, inset, W - 2 * inset, H - 2 * inset, ref sl.DockState);
+            }
+            else if (sl.ExtOverlay) { /* Camera Overlays draws it, every frame */ }
+            else
+            {
+                // a camera block's overlay: frame corners and a crosshair, and the camera's name and zoom
+                float k = Math.Max(0.4f, H / 400f), inset = Math.Max(2, W / 64);
+                var col = VdTheme.A(VdTheme.Main, 0.75f);
+                float th = Math.Max(1, 1.5f * k), m = inset + 8 * k;
+                Brackets(c, m, m, W - 2 * m, H - 2 * m, th, col, 24 * k);
+                float cx = W / 2, cy = H / 2, gap = 6 * k, arm = 14 * k;
+                c.Rect(cx - gap - arm, cy - th / 2, arm, th, col); c.Rect(cx + gap, cy - th / 2, arm, th, col);
+                c.Rect(cx - th / 2, cy - gap - arm, th, arm, col); c.Rect(cx - th / 2, cy + gap, th, arm, col);
+                var cam = DeskCamera.IsGroup(key) ? DeskCamera.Current(seat, index, app).Camera : DeskCamera.Block(key);
+                if (cam != null)
+                {
+                    float zp = Math.Max(8, H / 26);
+                    string zoom = "FOV " + DeskCamera.FovDegrees(cam).ToString("0") + "°";
+                    float foot = DeskCamera.IsHub(key) ? CamHotbar.Height(W, H) : 0;
+                    c.Text(zoom, W - m - 4 * k, H - m - zp - 4 * k - foot, zp, VdTheme.A(VdTheme.Text, 0.8f), Align.Right, true);
+                }
+                // the feed's name in a corner, over the picture
+                float px = Math.Max(8, H / 22);
+                c.Rect(pad, pad, Math.Min(W - 2 * pad, px * (name.Length * 0.62f + 1.2f)), px * 1.5f, VdTheme.A(Color.Black, 0.45f));
+                c.Text(name, pad + px * 0.5f, pad + px * 0.25f, px, VdTheme.Main, Align.Left, false);
+            }
+        }
+        else if (key == DockViewKey)
+        {
+            if (DockingLink.Ready) DockingLink.DrawAssist(c, seat, W, H, ref sl.DockState, liveDock);
+            else Message(c, W, H, "DOCKING ASSIST", DockingLink.NotLoaded);
+        }
+        else
+        {
+            // another plugin's app: drawn by it between Under and Over; if none does, this says why
+            Message(sl.Missing, W, H, app.ToUpperInvariant(),
+                VdApi.Providers.Count == 0 ? "Needs the plugin that provides it" : "App not available");
+        }
+        // a thin frame, so the screen's edge reads against the cockpit
+        var edge = VdTheme.Dim;
+        float e = Math.Max(1, W / 256);
+        var o = sl.Over;
+        o.Rect(0, 0, W, e, edge); o.Rect(0, H - e, W, e, edge);
+        o.Rect(0, 0, e, H, edge); o.Rect(W - e, 0, e, H, edge);
+        if (DeskCamera.IsHub(key))
+        {
+            var names = DeskCamera.GroupNames(seat?.CubeGrid);
+            string group = DeskCamera.GroupOf(seat, index, app);
+            var (_, cameraAt, cameras) = DeskCamera.Current(seat, index, app);
+            CamHotbar.Draw(ReactorApp.Vd(o, W, H), W, H, names, names.FindIndex(n => n.Equals(group, StringComparison.OrdinalIgnoreCase)), cameras, cameraAt, VdTheme.Main, VdTheme.Text,
+                           VdCursor.Hover.Slot == index ? VdCursor.Hover.Kind : CamHotbar.Kind.None, VdCursor.Hover.Index);
+        }
+    }
+
+    // ------------------------------------------------------------------ which app on which screen
+
+    /// <summary>The desk a seat starts with until it's set: the default apps and layout (the Seats not set yet page).</summary>
+    public static SeatDesk DefaultDesk()
+    {
+        var s = VdConfig.Current;
+        var d = new SeatDesk { Apps = Split(s.Apps), Layout = DeskLayout.Parse(s.Layout) ?? DeskLayout.Preset(6, false) };
+        while (d.Apps.Count < Slots) d.Apps.Add("");
+        return d;
+    }
+
+    /// <summary>A seat's desk (its own settings, else the default one). Null seat: the default desk. "" = no app.</summary>
+    public static SeatDesk DeskFor(IMyEntity seat)
+    {
+        var map = Parse(VdConfig.Current.Seats);
+        if (seat == null || !map.TryGetValue(seat.EntityId, out var d)) d = DefaultDesk();
+        while (d.Apps.Count < Slots) d.Apps.Add("");
+        if (d.Layout.Count == 0) d.Layout = DeskLayout.Preset(6, false);
+        return d;
+    }
+
+    /// <summary>The seat has settings of its own (else it shows the default desk).</summary>
+    public static bool HasOwn(IMyEntity seat) => seat != null && Parse(VdConfig.Current.Seats).ContainsKey(seat.EntityId);
+
+    /// <summary>Changes one seat's desk and saves it (on this PC); a null seat changes the default desk.</summary>
+    public static void Change(IMyEntity seat, Action<SeatDesk> change)
+    {
+        var d = DeskFor(seat);
+        change(d);
+        if (d.Layout.Count == 0) d.SetCount(1);
+        if (seat == null)
+        {
+            VdConfig.Change(s => { s.Apps = string.Join(",", d.Apps.Take(Slots)); s.Layout = DeskLayout.Format(d.Layout); });
+            return;
+        }
+        VdConfig.Change(s =>
+        {
+            var map = Parse(s.Seats);
+            map[seat.EntityId] = d;
+            s.Seats = Format(map);
+        });
+    }
+
+    /// <summary>Forgets a seat's own settings: it shows the default desk again (its on / off is kept).</summary>
+    public static void Forget(IMyEntity seat)
+    {
+        if (seat == null) return;
+        bool on = DeskFor(seat).On;
+        VdConfig.Change(s =>
+        {
+            var map = Parse(s.Seats);
+            map.Remove(seat.EntityId);
+            s.Seats = Format(map);
+        });
+        if (on) Change(seat, d => d.On = true);
+    }
+
+    private static string Format(Dictionary<long, SeatDesk> map) =>
+        string.Join(" ", map.Select(kv => kv.Key + ":" + kv.Value.Count + ":" + (kv.Value.Centred ? "c" : "s") + ":" + string.Join(",", kv.Value.Apps) +
+                                          ":" + (kv.Value.Distance > 0 ? kv.Value.Distance.ToString("0.00", CultureInfo.InvariantCulture) : "") +
+                                          ":" + (kv.Value.On ? "1" : "0") + ":" + kv.Value.Opacity + ":" + DeskLayout.Format(kv.Value.Layout)));
+
+    public static void SetApp(IMyEntity seat, int slot, string app) => Change(seat, d => d.Apps[slot] = app ?? "");
+
+    private static List<string> Split(string text) => (text ?? "").Split(',').Select(a => a.Trim()).Take(Slots).ToList();
+
+    /// <summary>"id:count:c|s:app,app,...:distance:on:opacity:layout" per seat (no layout: the Sides or Centre one for the count) (distance empty = default), space separated (the first prototype's "id:app,app,..." still reads).</summary>
+    private static Dictionary<long, SeatDesk> Parse(string text)
+    {
+        var map = new Dictionary<long, SeatDesk>();
+        foreach (var part in (text ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = part.Split(':');
+            if (f.Length < 2 || !long.TryParse(f[0], out long id)) continue;
+            var d = new SeatDesk();
+            int count = 6;
+            if (f.Length >= 4)
+            {
+                if (int.TryParse(f[1], out int n)) count = Math.Max(1, Math.Min(Slots, n));
+                d.Centred = f[2] == "c";
+                d.Apps = Split(f[3]);
+                if (f.Length >= 5 && float.TryParse(f[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float m))
+                    d.Distance = Math.Max(MinDistance, Math.Min(MaxDistance, m));
+                d.On = f.Length >= 6 && f[5] == "1";
+                if (f.Length >= 7 && int.TryParse(f[6], out int op)) d.Opacity = Math.Max(0, Math.Min(100, op));
+                if (f.Length >= 8) d.Layout = DeskLayout.Parse(f[7]) ?? new List<ScreenPlace>();
+            }
+            else d.Apps = Split(f[1]);
+            if (d.Layout.Count == 0) d.Layout = DeskLayout.Preset(count, d.Centred);
+            while (d.Apps.Count < Slots) d.Apps.Add("");
+            map[id] = d;
+        }
+        return map;
+    }
+
+    // ------------------------------------------------------------------ the cockpit terminal and toolbar
+
+    private static readonly List<IMyTerminalControl> controls = new List<IMyTerminalControl>();
+    private static IMyTerminalControlListbox screenList, appList;
+    /// <summary>The terminal slider's range for a seat's screen distance, in metres.</summary>
+    internal const float MinDistance = 0.7f, MaxDistance = 1.5f;
+    private static IMyTerminalControlCombobox content;
+    private static IMyTerminalControlOnOffSwitch powerSwitch;
+    /// <summary>The virtual screen highlighted in each seat's terminal (not saved).</summary>
+    private static readonly Dictionary<long, int> selectedScreen = new Dictionary<long, int>();
+
+    private static int Selected(IMyTerminalBlock b)
+    {
+        int n = DeskFor(b).Count;
+        return selectedScreen.TryGetValue(b.EntityId, out int i) ? Math.Max(0, Math.Min(n - 1, i)) : 0;
+    }
+
+    /// <summary>Where screen i hangs, in words.</summary>
+    private static string Where(SeatDesk d, int i) => i < d.Layout.Count ? DeskLayout.Where(d.Layout[i]) + ", " + DeskLayout.ShapeName(d.Layout[i].Shape) : "";
+
+    /// <summary>The cockpits and seats on this ship (and anything on it by rotors, pistons and hinges), the one you sit in first.</summary>
+    public static List<MyCockpit> SeatsOn(MyCockpit seat)
+    {
+        var list = new List<MyCockpit>();
+        if (seat?.CubeGrid == null) return list;
+        try
+        {
+            var grids = MyCubeGridGroups.Static.Mechanical.GetGroup(seat.CubeGrid)?.Nodes.Select(n => n.NodeData).ToList() ?? new List<MyCubeGrid> { seat.CubeGrid };
+            foreach (var g in grids)
+                foreach (var b in g.GetFatBlocks())
+                    if (b is MyCockpit c && !(c is MyCryoChamber) && !c.Closed && c != seat) list.Add(c);
+        }
+        catch (Exception e) { Plugin.Log.Throttled("seat list failed: " + e.Message); }
+        list.Sort((x, y) => string.Compare(x.DisplayNameText ?? "", y.DisplayNameText ?? "", StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, seat);
+        return list;
+    }
+
+    /// <summary>
+    /// Everything a virtual screen can show: the app providers' apps (other plugins, through the API),
+    /// then Target View's camera, the Docking Assist and dock camera (Docking Solutions), and the ship's camera groups and cameras.
+    /// </summary>
+    public static List<(string Key, string Label, string Tip)> Apps(IMyEntity seat = null)
+    {
+        var list = new List<(string Key, string Label, string Tip)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in VdApi.Providers)
+        {
+            try
+            {
+                foreach (var a in p.Apps(seat as VRage.Game.ModAPI.IMyCubeBlock) ?? new List<VRage.MyTuple<string, string, string>>())
+                    if (!string.IsNullOrEmpty(a.Item1) && !Own(a.Item1) && seen.Add(a.Item1)) list.Add((a.Item1, a.Item2 ?? a.Item1, a.Item3 ?? ""));
+            }
+            catch (Exception e) { Plugin.Log.Throttled(p.Name + " app list failed: " + e.Message); }
+        }
+        foreach (var a in ShipApps.All)
+            if (seen.Add(a.Key)) list.Add(a);
+        if (seen.Add(TargetKey))
+            list.Add((TargetKey, "CAM - Target camera", "The Target View plugin's camera view of your locked target, moved onto this screen"));
+        // live camera feeds: your connector's dock camera, and every camera block on this ship you may use
+        if (DockingLink.Ready && seen.Add(DockViewKey))
+            list.Add((DockViewKey, "DOCK - Docking Assist", "The Docking Assist (Docking Solutions plugin), with the live dock camera picture in its view box"));
+        if (DockingLink.Ready && seen.Add(DeskCamera.DockKey))
+            list.Add((DeskCamera.DockKey, DeskCamera.Label(DeskCamera.DockKey), "Live view from your connector's face, looking out (the dock camera's view), on this screen"));
+        if (seen.Add(DeskCamera.HubKey))
+            list.Add((DeskCamera.HubKey, DeskCamera.Label(DeskCamera.HubKey),
+                "All the ship's camera groups on one screen, with a hotbar: step along it with the toolbar's \"Virtual Screens: next / previous camera group\", and through a group's cameras with \"next / previous camera\""));
+        if (seat is MyCubeBlock gb)
+            foreach (var (name, count) in DeskCamera.Groups(gb.CubeGrid))
+            {
+                string key = DeskCamera.GroupKey(name);
+                if (seen.Add(key)) list.Add((key, DeskCamera.Label(key) + " (" + count + ")",
+                    "Live view from one camera of the group \"" + name + "\" at a time: step through them with the toolbar's \"Virtual Screens: next / previous camera\", or a camera's own \"Show on virtual screen\""));
+            }
+        if (seat is MyCubeBlock block)
+            foreach (var cam in DeskCamera.Cameras(block.CubeGrid))
+            {
+                string key = DeskCamera.Prefix + cam.EntityId;
+                if (seen.Add(key)) list.Add((key, DeskCamera.Label(key), "Live view from the camera block \"" + cam.CustomName + "\" (its own zoom), on this screen"));
+            }
+        return list;
+    }
+
+    private static string AppName(string key, IMyEntity seat)
+    {
+        if (DeskCamera.IsCamera(key)) return DeskCamera.Label(key);
+        foreach (var a in Apps(seat)) if (a.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) return a.Label;
+        return key;
+    }
+
+    private static string FirstApp(IMyEntity seat) => Apps(seat).Select(a => a.Key).FirstOrDefault() ?? TargetKey;
+    private static bool registered;
+
+    public static void Register()
+    {
+        if (registered) return;
+        var tc = MyAPIGateway.TerminalControls;
+        if (tc == null) return;
+        // the ids keep their old Protogen_Desk names, so toolbar slots and terminal layouts carry over
+        if (controls.Count == 0)
+        {
+            var sep = tc.CreateControl<IMyTerminalControlSeparator, IMyCockpit>("Protogen_DeskSep");
+            sep.Visible = IsSeat;
+            controls.Add(sep);
+            var label = tc.CreateControl<IMyTerminalControlLabel, IMyCockpit>("Protogen_DeskLabel");
+            label.Label = MyStringId.GetOrCompute("Virtual Screens (Protogen Virtual Displays, this PC only)");
+            label.Visible = IsSeat;
+            controls.Add(label);
+            var power = tc.CreateControl<IMyTerminalControlOnOffSwitch, IMyCockpit>("Protogen_DeskOn");
+            power.Title = MyStringId.GetOrCompute("Virtual screens");
+            power.Tooltip = MyStringId.GetOrCompute("On: the virtual screens come up whenever you sit in this seat in first person. " + KeyName() + " or the toolbar action switches them too.");
+            power.OnText = MyStringId.GetOrCompute("On");
+            power.OffText = MyStringId.GetOrCompute("Off");
+            power.Visible = IsSeat;
+            power.Getter = b => DeskFor(b).On;
+            power.Setter = (b, on) => Change(b, d => d.On = on);
+            controls.Add(power);
+            powerSwitch = power;
+            var count = tc.CreateControl<IMyTerminalControlCombobox, IMyCockpit>("Protogen_DeskCount");
+            count.Title = MyStringId.GetOrCompute("Number of virtual screens");
+            count.Tooltip = MyStringId.GetOrCompute("How many virtual screens hang round you in this seat when you call them up (" + KeyName() + ").");
+            count.Visible = IsSeat;
+            count.ComboBoxContent = items =>
+            {
+                for (int n = 1; n <= Slots; n++)
+                    items.Add(new MyTerminalControlComboBoxItem { Key = n, Value = MyStringId.GetOrCompute(n + (n == 1 ? " screen" : " screens")) });
+            };
+            count.Getter = b => DeskFor(b).Count;
+            count.Setter = (b, n) => { Change(b, d => d.SetCount((int)n)); screenList?.UpdateVisual(); content?.UpdateVisual(); appList?.UpdateVisual(); };
+            controls.Add(count);
+            var centre = tc.CreateControl<IMyTerminalControlOnOffSwitch, IMyCockpit>("Protogen_DeskCentre");
+            centre.Title = MyStringId.GetOrCompute("Virtual screen layout");
+            centre.Tooltip = MyStringId.GetOrCompute("Puts this seat's screens in a ready-made layout. Centre: a row straight ahead (two rows of three for six). Sides: left, right, far left, far right, overhead, low centre, keeping the forward view clear. Place each screen yourself in the settings window's Layout tab (Ctrl+Alt+V).");
+            centre.OnText = MyStringId.GetOrCompute("Centre");
+            centre.OffText = MyStringId.GetOrCompute("Sides");
+            centre.Visible = IsSeat;
+            centre.Getter = b => DeskFor(b).Centred;
+            centre.Setter = (b, on) => { Change(b, d => d.UsePreset(on)); screenList?.UpdateVisual(); };
+            controls.Add(centre);
+            var distance = tc.CreateControl<IMyTerminalControlSlider, IMyCockpit>("Protogen_DeskDistance");
+            distance.Title = MyStringId.GetOrCompute("Virtual screen distance");
+            distance.Tooltip = MyStringId.GetOrCompute("How far the virtual screens hang from your eyes in this seat, " + MinDistance.ToString("0.0") + " to " + MaxDistance.ToString("0.0") + " m.");
+            distance.Visible = IsSeat;
+            distance.SetLimits(MinDistance, MaxDistance);
+            distance.Getter = b => Math.Max(MinDistance, Math.Min(MaxDistance, DeskFor(b).DistanceOrDefault));
+            distance.Setter = (b, v) => Change(b, d => d.Distance = (float)Math.Round(Math.Max(MinDistance, Math.Min(MaxDistance, v)), 2));
+            distance.Writer = (b, sb) => sb.Append(DeskFor(b).DistanceOrDefault.ToString("0.00")).Append(" m");
+            controls.Add(distance);
+            var opacitySlider = tc.CreateControl<IMyTerminalControlSlider, IMyCockpit>("Protogen_DeskOpacity");
+            opacitySlider.Title = MyStringId.GetOrCompute("Virtual screen background");
+            opacitySlider.Tooltip = MyStringId.GetOrCompute("How solid the virtual screens' backgrounds are: 100% opaque like a real screen, lower to see the cockpit through them, 0% for no background (the panels float).");
+            opacitySlider.Visible = IsSeat;
+            opacitySlider.SetLimits(0, 100);
+            opacitySlider.Getter = b => DeskFor(b).Opacity;
+            opacitySlider.Setter = (b, v) => Change(b, d => d.Opacity = (int)Math.Round(Math.Max(0, Math.Min(100, v)) / 5) * 5);
+            opacitySlider.Writer = (b, sb) => sb.Append(DeskFor(b).Opacity).Append(DeskFor(b).Opacity == 0 ? "% (none)" : "%");
+            controls.Add(opacitySlider);
+            // like the game's own LCD Panels: pick a screen, its content, then the app
+            var list = tc.CreateControl<IMyTerminalControlListbox, IMyCockpit>("Protogen_DeskScreens");
+            list.Title = MyStringId.GetOrCompute("Virtual Screens");
+            list.Tooltip = MyStringId.GetOrCompute("The virtual desk's screens in this seat. Pick one, then its content and app below.");
+            list.Visible = IsSeat;
+            list.Multiselect = false;
+            list.VisibleRowsCount = 8; // scrolls past 8
+            list.ListContent = (b, items, selected) =>
+            {
+                var d = DeskFor(b);
+                int sel = Selected(b);
+                for (int i = 0; i < d.Count; i++)
+                {
+                    string app = d.Apps[i];
+                    var item = new MyTerminalControlListBoxItem(MyStringId.GetOrCompute("Virtual Screen " + (i + 1) + " (" + Where(d, i) + ")"),
+                        MyStringId.GetOrCompute(app.Length == 0 ? "Nothing on it" : AppName(app, b)), i);
+                    items.Add(item);
+                    if (i == sel) selected.Add(item);
+                }
+            };
+            list.ItemSelected = (b, chosen) =>
+            {
+                if (chosen.Count == 0 || !(chosen[0].UserData is int i)) return;
+                selectedScreen[b.EntityId] = i;
+                content?.UpdateVisual();
+                appList?.UpdateVisual();
+            };
+            controls.Add(list);
+            screenList = list;
+
+            content = tc.CreateControl<IMyTerminalControlCombobox, IMyCockpit>("Protogen_DeskContent");
+            content.Title = MyStringId.GetOrCompute("Content");
+            content.Tooltip = MyStringId.GetOrCompute("What the selected virtual screen shows: nothing, or an app.");
+            content.Visible = IsSeat;
+            content.ComboBoxContent = items =>
+            {
+                items.Add(new MyTerminalControlComboBoxItem { Key = 0, Value = MyStringId.GetOrCompute("None") });
+                items.Add(new MyTerminalControlComboBoxItem { Key = 1, Value = MyStringId.GetOrCompute("Apps") });
+            };
+            content.Getter = b => DeskFor(b).Apps[Selected(b)].Length > 0 ? 1 : 0;
+            content.Setter = (b, k) =>
+            {
+                int i = Selected(b);
+                // Apps on an empty screen starts it on the first app; None clears it
+                Change(b, d => d.Apps[i] = k == 0 ? "" : d.Apps[i].Length > 0 ? d.Apps[i] : FirstApp(b));
+                appList?.UpdateVisual();
+                screenList?.UpdateVisual();
+            };
+            controls.Add(content);
+
+            appList = tc.CreateControl<IMyTerminalControlListbox, IMyCockpit>("Protogen_DeskApp");
+            appList.Title = MyStringId.GetOrCompute("App");
+            appList.Tooltip = MyStringId.GetOrCompute("The app on the selected virtual screen (Target View's target camera, other plugins' apps, and live camera feeds: the dock camera and this ship's camera blocks).");
+            appList.Visible = IsSeat;
+            appList.Multiselect = false;
+            appList.VisibleRowsCount = 8;
+            appList.ListContent = (b, items, selected) =>
+            {
+                string cur = DeskFor(b).Apps[Selected(b)];
+                var none = new MyTerminalControlListBoxItem(MyStringId.GetOrCompute("None"), MyStringId.GetOrCompute("Nothing on this screen"), "");
+                items.Add(none);
+                if (cur.Length == 0) selected.Add(none);
+                foreach (var a in Apps(b))
+                {
+                    var item = new MyTerminalControlListBoxItem(MyStringId.GetOrCompute(a.Label), MyStringId.GetOrCompute(a.Tip), a.Key);
+                    items.Add(item);
+                    if (a.Key.Equals(cur, StringComparison.OrdinalIgnoreCase)) selected.Add(item);
+                }
+            };
+            appList.ItemSelected = (b, chosen) =>
+            {
+                if (chosen.Count == 0 || !(chosen[0].UserData is string key)) return;
+                SetApp(b, Selected(b), key);
+                content?.UpdateVisual();
+                screenList?.UpdateVisual();
+            };
+            controls.Add(appList);
+            AddSeatAction(tc, "Protogen_Desk", "Virtual Screens: on / off", "Toggle", () => { Say(Toggle()); powerSwitch?.UpdateVisual(); }, sb => sb.Append(Open ? "On" : "Off"));
+            AddSeatAction(tc, "Protogen_DeskCamNext", "Virtual Screens: next camera in group", "Increase", () => Say(DeskCamera.Cycle(1)), sb => sb.Append("Cam+"));
+            AddSeatAction(tc, "Protogen_DeskCamPrev", "Virtual Screens: previous camera in group", "Decrease", () => Say(DeskCamera.Cycle(-1)), sb => sb.Append("Cam-"));
+            AddSeatAction(tc, "Protogen_DeskGroupNext", "Virtual Screens: next camera group", "Increase", () => Say(DeskCamera.CycleGroup(1)), sb => sb.Append("Grp+"));
+            AddSeatAction(tc, "Protogen_DeskGroupPrev", "Virtual Screens: previous camera group", "Decrease", () => Say(DeskCamera.CycleGroup(-1)), sb => sb.Append("Grp-"));
+            // on a camera block (drag it from the cockpit's toolbar config, or a group of cameras): show this camera
+            var show = tc.CreateAction<IMyCameraBlock>("Protogen_DeskCamShow");
+            show.Name = new StringBuilder("Show on virtual screen");
+            show.Icon = @"Textures\GUI\Icons\Actions\Start.dds";
+            show.ValidForGroups = false;
+            show.Enabled = b => true;
+            show.Action = b =>
+            {
+                try { Say(DeskCamera.Select(b as MyCameraBlock)); }
+                catch (Exception e) { Plugin.Log.Throttled("desk camera select failed: " + e.Message); }
+            };
+            cameraActions.Add(show);
+        }
+        tc.CustomActionGetter += AddActions;
+        tc.CustomControlGetter += AddControls;
+        registered = true;
+    }
+
+    private static readonly List<IMyTerminalAction> seatActions = new List<IMyTerminalAction>();
+    private static readonly List<IMyTerminalAction> cameraActions = new List<IMyTerminalAction>();
+
+    /// <summary>A toolbar action on every cockpit and control seat (added on this PC only, run on this PC when pressed).</summary>
+    private static void AddSeatAction(IMyTerminalControls tc, string id, string name, string icon, Action run, Action<StringBuilder> writer)
+    {
+        var a = tc.CreateAction<Sandbox.ModAPI.IMyShipController>(id);
+        a.Name = new StringBuilder(name);
+        a.Icon = @"Textures\GUI\Icons\Actions\" + icon + ".dds";
+        a.ValidForGroups = false;
+        a.Enabled = b => true;
+        a.Action = b =>
+        {
+            try { run(); }
+            catch (Exception e) { Plugin.Log.Throttled("toolbar action failed: " + e.Message); }
+        };
+        a.Writer = (b, sb) => { try { writer(sb); } catch { } };
+        seatActions.Add(a);
+    }
+
+    private static void Say(string msg)
+    {
+        try { MyAPIGateway.Utilities?.ShowNotification(msg, 2500); } catch { }
+    }
+
+    private static void AddActions(IMyTerminalBlock block, List<IMyTerminalAction> list)
+    {
+        if (block is Sandbox.ModAPI.IMyShipController) list.AddRange(seatActions);
+        if (block is IMyCameraBlock) list.AddRange(cameraActions);
+    }
+
+    public static void Unregister()
+    {
+        if (!registered) return;
+        try { MyAPIGateway.TerminalControls.CustomActionGetter -= AddActions; } catch { }
+        try { MyAPIGateway.TerminalControls.CustomControlGetter -= AddControls; } catch { }
+        registered = false;
+    }
+
+    private static bool IsSeat(IMyTerminalBlock b) => b is IMyCockpit && !(b is IMyCryoChamber);
+
+    /// <summary>The game's own LCD controls (MyMultiTextPanelComponent); ours go straight after the last of them.</summary>
+    private static readonly HashSet<string> lcdIds = new HashSet<string>
+    {
+        "PanelList", "Content", "Script", "ScriptForegroundColor", "ScriptBackgroundColor", "ShowTextPanel", "Font", "FontSize", "FontColor",
+        "alignment", "TextPaddingSlider", "BackgroundColor", "ImageList", "SelectTextures", "ChangeIntervalSlider", "SelectedImageList",
+        "RemoveSelectedTextures", "PreserveAspectRatio",
+    };
+
+    private static void AddControls(IMyTerminalBlock block, List<IMyTerminalControl> list)
+    {
+        if (!IsSeat(block)) return;
+        int at = list.FindLastIndex(c => c != null && lcdIds.Contains(c.Id));
+        if (at < 0) list.AddRange(controls);
+        else list.InsertRange(at + 1, controls);
+    }
+
+    public static string Describe()
+    {
+        var s = VdConfig.Current;
+        return "Virtual screens: " + (Open ? "on" : "off") + " for this seat. Key " + KeyName() + ", " + s.Distance.ToString("0.00") + " m away (sizes and places: the settings window's Layout tab), camera feeds " + s.CamFps + "/s up to " + s.CamRes + " px, live picture in the Docking Assist " + (s.DockFeed ? "on" : "off") +
+               ", camera pictures turned to the seat " + (s.Upright ? "yes" : "no") +
+               ", hidden with the game HUD " + (s.HideWithGameHud ? "yes" : "no") + "." +
+               (VdApi.Providers.Count > 0 ? " Apps from " + string.Join(", ", VdApi.Providers.Select(p => p.Name)) + "." : "") +
+               " /vd [on | off | key <key> | distance <m> | camfps <n> | camres <px> | dockfeed on|off | upright on|off | hidehud on|off | reload]";
+    }
+}
