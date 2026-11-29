@@ -6,6 +6,10 @@ couch, in first person. Each screen shows an app: a live **camera feed** from a 
 plugin), what **scripts** put on the ship's blocks ([tags and Custom Data](#scripts-tags-and-custom-data)), or apps
 that other plugins and mods add through its API.
 
+![Virtual screens round a cockpit seat, with Docking Solutions' picture-in-picture window at the top left](docs/cockpit-screens.jpg)
+
+![Ship consoles on the virtual screens](docs/cockpit-consoles.jpg)
+
 It works alone, and with the other Protogen Systems plugins through their APIs (see
 [Working with the other plugins](#working-with-the-other-plugins)).
 
@@ -196,6 +200,8 @@ In-game apps (clock, energy and the like) are drawn by the game itself only whil
 away or out of view may show an old picture. What a programmable block script draws is copied wherever the block is.
 
 ## Settings window
+
+![The Layout tab of the settings window](docs/layout-window.jpg)
 
 Open it with Pulsar's **Config** button for the plugin, or **Ctrl+Alt+V** in game. Changes apply at once and are written
 to the settings file when the window closes. It has four tabs, laid out like the other Protogen Systems windows:
