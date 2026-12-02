@@ -343,12 +343,14 @@ internal static class SpriteRedirect
         VRage.Render11.Resources.IRtvTexture keep;
         lock (kept)
         {
-            if (!kept.TryGetValue(textureName, out keep))
+            if (!kept.TryGetValue(textureName, out var k))
             {
-                keep = VRage.Render11.Common.MyManagers.RwTextures.CreateRtv("ProtogenVD panel " + textureName, width, height, format);
-                rc.ClearRtv(keep, default);
-                kept[textureName] = keep;
+                k = new Kept { Tex = VRage.Render11.Common.MyManagers.RwTextures.CreateRtv("ProtogenVD panel " + textureName, width, height, format) };
+                rc.ClearRtv(k.Tex, default);
+                kept[textureName] = k;
             }
+            k.Used = Environment.TickCount;
+            keep = k.Tex;
         }
         if (messages != null && messages.Messages.Count > 0) DrawSprites(rc, keep, messages);
         var tex = VRage.Render11.Common.MyManagers.RwTexturesPool.BorrowRtv(textureName, width, height, format);
@@ -382,7 +384,38 @@ internal static class SpriteRedirect
         : f == SharpDX.DXGI.Format.R8G8B8A8_UNorm ? SharpDX.DXGI.Format.R8G8B8A8_UNorm_SRgb
         : f == SharpDX.DXGI.Format.B8G8R8X8_UNorm ? SharpDX.DXGI.Format.B8G8R8X8_UNorm_SRgb : f;
 
-    private static readonly Dictionary<string, VRage.Render11.Resources.IRtvTexture> kept = new Dictionary<string, VRage.Render11.Resources.IRtvTexture>();
+    private sealed class Kept { public VRage.Render11.Resources.IRtvTexture Tex; public int Used; }
+
+    /// <summary>Each panel material's last picture, by material name (a screen, shape and picture height).</summary>
+    private static readonly Dictionary<string, Kept> kept = new Dictionary<string, Kept>();
+    private static readonly List<string> stale = new List<string>();
+    private static int nextSweep;
+
+    /// <summary>How long a panel picture nobody draws is kept (ms): a screen resized, reshaped or switched off lets it go.</summary>
+    private const int KeepFor = 5000;
+
+    /// <summary>
+    /// Render thread, once a frame: gives back the pictures of panel materials not drawn for a while (each screen uses one
+    /// at a time, but a new size or shape is a new material). One in use was stamped under the same lock, so it stays.
+    /// </summary>
+    public static void Sweep(bool all = false)
+    {
+        int now = Environment.TickCount;
+        if (!all && now - nextSweep < 0) return;
+        nextSweep = now + 1000;
+        lock (kept)
+        {
+            if (kept.Count == 0) return;
+            stale.Clear();
+            foreach (var e in kept) if (all || now - e.Value.Used > KeepFor) stale.Add(e.Key);
+            foreach (var name in stale)
+            {
+                var t = kept[name].Tex;
+                kept.Remove(name);
+                try { VRage.Render11.Common.MyManagers.RwTextures.DisposeTex(ref t); } catch (Exception e) { Plugin.Log.Throttled("panel picture cleanup failed: " + e.Message); }
+            }
+        }
+    }
 
     private static void AcquirePostfix(string textureName, ref VRage.Render11.Sprites.MySpriteMessageData __result)
     {

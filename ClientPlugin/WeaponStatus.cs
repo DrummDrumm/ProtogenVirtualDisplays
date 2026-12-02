@@ -262,12 +262,17 @@ internal static class WeaponStatus
             if (F(target, "HasTarget") is bool has && has)
             {
                 w.Tracking = true;
-                if (F(target, "TargetObject") is MyEntity e && e.PositionComp != null)
+                var obj = F(target, "TargetObject");
+                var e = obj as MyEntity;
+                // a painted or manual target, or one this PC only knows by id: the grid WeaponCore says it's on
+                if (e == null && F(target, "TopEntityId") is long top && top != 0) MyEntities.TryGetEntityById(top, out e);
+                if (e == null) NoteOnce("weapons: a target WeaponCore gives as " + (obj?.GetType().Name ?? "nothing") + " is shown as CONTACT");
+                if (e != null && e.PositionComp != null)
                 {
                     w.TargetPos = e.PositionComp.WorldVolume.Center; w.HasPos = true;
                     w.TargetDist = Vector3D.Distance(w.B.PositionComp.GetPosition(), w.TargetPos);
                     var g = e as MyCubeGrid ?? (e as MyCubeBlock)?.CubeGrid;
-                    w.Target = (g?.DisplayName ?? e.DisplayName ?? "CONTACT").ToUpperInvariant();
+                    w.Target = TargetName(g ?? e, w.B);
                 }
                 else w.Target = "CONTACT";
             }
@@ -310,10 +315,33 @@ internal static class WeaponStatus
                 w.TargetPos = e.PositionComp.WorldVolume.Center; w.HasPos = true;
                 w.TargetDist = Vector3D.Distance(w.B.PositionComp.GetPosition(), w.TargetPos);
                 var g = e as MyCubeGrid ?? (e as MyCubeBlock)?.CubeGrid;
-                w.Target = (g?.DisplayName ?? e.DisplayName ?? "CONTACT").ToUpperInvariant();
+                w.Target = TargetName(g ?? e, w.B);
             }
         }
         catch (Exception ex) { Plugin.Log.Throttled("weapons: a vanilla gun can't be read: " + ex.Message); }
+    }
+
+    /// <summary>
+    /// A target's name as the game's own sensors and turrets give it (MyDetectedEntityInfoHelper): the grid's name only when
+    /// it's yours, your faction's or a friend's, otherwise "Large Grid" / "Small Grid" (or the character kind).
+    /// </summary>
+    private static string TargetName(MyEntity target, MyCubeBlock gun)
+    {
+        try
+        {
+            var name = MyDetectedEntityInfoHelper.Create(target, gun.OwnerId).Name;
+            if (string.IsNullOrEmpty(name)) NoteOnce("weapons: no name for a " + target.GetType().Name + " target, shown as CONTACT");
+            return string.IsNullOrEmpty(name) ? "CONTACT" : name.ToUpperInvariant();
+        }
+        catch (Exception ex) { NoteOnce("weapons: a target's name can't be read, shown as CONTACT: " + ex.Message); return "CONTACT"; }
+    }
+
+    private static readonly HashSet<string> noted = new HashSet<string>();
+
+    /// <summary>Writes a line to the log the first time it comes up this game.</summary>
+    private static void NoteOnce(string msg)
+    {
+        if (noted.Add(msg)) Plugin.Log.Write(msg);
     }
 
     // ------------------------------------------------------------------ drawing

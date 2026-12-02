@@ -15,7 +15,8 @@ namespace ProtogenVirtualDisplays;
 /// settings and state (reflection), and putting that picture on a virtual screen while one shows "CAM - Target camera":
 /// onto the screen's panel (a patch on its draw takes the picture before it's pasted onto the display), or, when panels
 /// aren't available, by moving its picture over a flat screen. While you zoom or aim it's left on your HUD, as it does
-/// those there. Only its live settings change, never its file, and its own spot comes back when the desk is off.
+/// those there. Only its live settings change, never its file, and its own spot comes back when the desk is off, and
+/// while its config screen is open (that screen saves the live settings when it closes).
 /// Client-side only: it's a camera view of the target you have locked.
 /// </summary>
 internal static class TargetViewLink
@@ -26,6 +27,7 @@ internal static class TargetViewLink
     private static PropertyInfo pPos, pSize, pEnabled;
     private static FieldInfo fTarget, fControlled, fViewport, fZoom, fZoomAmount;
     private static PropertyInfo pPainting;
+    private static Type configScreen;
     private static readonly Harmony harmony = new Harmony("ProtogenVirtualDisplays.TargetView");
     private static bool patched;
     /// <summary>The screens (a bit per slot) whose panels take the picture; the render thread reads it.</summary>
@@ -55,6 +57,25 @@ internal static class TargetViewLink
         }
     }
 
+    /// <summary>
+    /// Target View's config screen is up (opening, open or closing): it saves the live position and size when it closes, so
+    /// they're its own while it's there.
+    /// </summary>
+    private static bool ConfigOpen
+    {
+        get
+        {
+            if (configScreen == null) return false;
+            try
+            {
+                foreach (var screen in Sandbox.Graphics.GUI.MyScreenManager.Screens)
+                    if (screen != null && configScreen.IsInstanceOfType(screen)) return true;
+            }
+            catch { }
+            return false;
+        }
+    }
+
     /// <summary>From Plugin.Init: patched before the first frame when Target View is loaded by then.</summary>
     public static void Init() => Find();
 
@@ -70,6 +91,7 @@ internal static class TargetViewLink
         frame++;
         if (!searched && frame % 300 == 1) Find();
         if (settings == null) { Present = Showing = false; return; }
+        if (Held && ConfigOpen) Place(null);   // before the screen can close and save the borrowed spot
         try
         {
             Present = pEnabled == null || (bool)pEnabled.GetValue(settings);
@@ -104,6 +126,8 @@ internal static class TargetViewLink
             const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
             fTarget = mgr?.GetField("_target", any); fControlled = mgr?.GetField("_controlled", any); fViewport = mgr?.GetField("_lastViewport", any);
             if (pPos == null || pSize == null) { settings = null; return; }
+            configScreen = asm.GetType("TargetView.Gui.MyGuiScreenPluginConfig", false);
+            if (configScreen == null) Plugin.Log.Write("Target View: its config screen wasn't found; don't open it while its picture is on a virtual screen, or it saves the borrowed spot.");
             fZoom = mgr?.GetField("_zoom", any); fZoomAmount = mgr?.GetField("_zoomAmount", any); pPainting = mgr?.GetProperty("IsPainting", any);
             Patch(mgr);
             Plugin.Log.Write("Target View found: CAM - Target camera can show its picture on a virtual screen.");
@@ -167,7 +191,7 @@ internal static class TargetViewLink
     /// </summary>
     public static void PlacePanel(int slots, Vector2 size)
     {
-        if (Busy) { Place(null); return; }
+        if (Busy || ConfigOpen) { Place(null); return; }
         if (settings == null || pPos == null || pSize == null) return;
         try
         {
@@ -234,7 +258,7 @@ internal static class TargetViewLink
         if (settings == null || pPos == null || pSize == null) return;
         try
         {
-            if (at is RectangleF r)
+            if (at is RectangleF r && !ConfigOpen)
             {
                 Hold();
                 var (pos, size) = Inside(r, DisplaySize());

@@ -597,6 +597,7 @@ internal static class DeskCamera
     private static void DrawGameScenePostfix(IRtvBindable renderTarget)
     {
         if (Drawing || renderTarget == null) return;
+        SpriteRedirect.Sweep();
         var main = renderTarget.Size;
         Interlocked.Exchange(ref mainSize, (long)main.X << 32 | (uint)main.Y);
         var reqs = Volatile.Read(ref requests);
