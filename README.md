@@ -16,7 +16,9 @@ It works alone, and with the other Protogen Systems plugins through their APIs (
 Client-side only: the server needs nothing, and other players don't see your virtual screens. Two things do reach the
 server, as they would from the game's own controls: the switches in the ship and cockpit apps (blocks on or off,
 batteries, tanks, vents, doors, connectors, dampeners, lights, gear, antennas), and the choice of one of this plugin's
-LCD scripts on a real LCD (players without the plugin see that screen blank).
+LCD scripts on a real LCD. Players without the plugin see that screen blank, and one who can use the screen (a faction
+mate, say) switches it back to no script for everyone when they come near it: the game does that with any script it
+doesn't know. Pick the script again afterwards, or keep these scripts to screens only you can use.
 
 ## Install
 
