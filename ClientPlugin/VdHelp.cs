@@ -89,7 +89,7 @@ internal static class VdHelp
             "Feeds only show what your own game already has loaded.\n" +
             "Two things do reach the server, as they would from the game's own controls:\n" +
             "- The switches in the ship and cockpit apps (blocks on / off, batteries, tanks, vents, doors, connectors, dampeners, lights, gear, antennas).\n" +
-            "- Picking one of this plugin's LCD scripts on a real LCD: the choice is saved like any script, and players without the plugin see that screen blank."),
+            "- Picking one of this plugin's LCD scripts on a real LCD: the choice is saved like any script, and players without the plugin see that screen blank. One of them who can use the screen (a faction mate, say) also switches it back to no script for everyone when they come near: the game does that with any script it doesn't know. Pick the script again, or use screens only you can use."),
 
         ("KEYS AND COMMANDS",
             "Ctrl+Alt+V: this window.   Ctrl+Shift+D (or your key): screens on / off in this seat.   Alt: free look.\n" +

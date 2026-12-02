@@ -518,7 +518,9 @@ internal static class ReactorApp
 
 /// <summary>
 /// Adds "Protogen POWER - Reactor", "Protogen POWER - Reactor hologram" and the other screens to every LCD's script list (LCD panels, cockpit and PB screens). It shows the grid the screen
-/// is on, only to a player who can use that screen, and runs on this PC only: other players see the screen blank.
+/// is on, only to a player who can use that screen, and runs on this PC only. Other players see the screen blank, and the game of a player without the plugin who can use the
+/// screen sets it back to no script for everyone when it comes into their view (MyTextPanelComponent.SelectScriptToDraw):
+/// that is the game's way with any script it doesn't know.
 /// </summary>
 internal static class ReactorLcd
 {
