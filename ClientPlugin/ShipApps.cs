@@ -220,8 +220,8 @@ internal static class ShipApps
             if (b is IMyAirVent vent)
             {
                 s.Vents++;
-                if (vent.CanPressurize) s.VentsSealed++;
-                float o = vent.GetOxygenLevel();
+                VentRoom.Read(vent, out bool airtight, out float o);
+                if (airtight) s.VentsSealed++;
                 ventSum += o;
                 s.VentMin = Math.Min(s.VentMin, o);
             }

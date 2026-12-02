@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI.Ingame;
@@ -56,8 +57,8 @@ internal static partial class Services
                 case IMyAirVent v:
                 {
                     d.VentCount++;
-                    float a = v.GetOxygenLevel();
-                    bool on = v.Enabled && v.IsFunctional, sealedRoom = v.CanPressurize;
+                    VentRoom.Read(v, out bool sealedRoom, out float a);
+                    bool on = v.Enabled && v.IsFunctional;
                     if (on && sealedRoom) d.VentsSealed++;
                     int st = !on ? 0 : !sealedRoom ? 3 : a < 0.5f && !v.Depressurize ? 2 : 1;
                     if (st == 3) d.Leaks++;
@@ -224,8 +225,8 @@ internal static partial class Services
         switch (b)
         {
             case IMyAirVent vent:
-                v = vent.GetOxygenLevel();
-                if (!vent.CanPressurize) { problem = "LEAK"; state = 3; }
+                VentRoom.Read(vent, out bool airtight, out v);
+                if (!airtight) { problem = "LEAK"; state = 3; }
                 else if (!vent.Depressurize && v < 0.5f) problem = "THIN AIR";
                 break;
             case IMyDoor door:
@@ -251,5 +252,48 @@ internal static partial class Services
         else if (problem == null && b.SlimBlock != null && b.SlimBlock.Integrity < b.SlimBlock.MaxIntegrity - 0.01f) problem = "DAMAGED";
         if (problem == null) return;
         (gas == "Hydrogen" ? hydrogen : needs).Add(((b as IMyTerminalBlock)?.CustomName ?? "BLOCK", problem, v, state));
+    }
+}
+
+/// <summary>
+/// A vent's room: sealed or not, and its air. The game works rooms out only where the world runs (single player, or the
+/// server), and a vent's own CanPressurize and GetOxygenLevel read that: on a server's client they'd call every vent
+/// leaking. There the server's last word on the vent's room is used, as the vent's own terminal info does.
+/// </summary>
+internal static class VentRoom
+{
+    private static FieldInfo fInfo;
+    private static PropertyInfo pValue;
+    private static bool failed;
+
+    public static void Read(IMyAirVent vent, out bool airtight, out float air)
+    {
+        if (!Sandbox.Game.Multiplayer.Sync.IsServer && vent is SpaceEngineers.Game.Entities.Blocks.MyAirVent v && Synced(v, out var info))
+        {
+            airtight = info.IsRoomAirtight;
+            air = !v.IsWorking ? 0 : airtight ? info.OxygenLevel : info.RoomEnvironmentOxygen;
+            return;
+        }
+        airtight = vent.CanPressurize;
+        air = vent.GetOxygenLevel();
+    }
+
+    private static bool Synced(SpaceEngineers.Game.Entities.Blocks.MyAirVent v, out SpaceEngineers.Game.Entities.Blocks.MyAirVentBlockRoomInfo info)
+    {
+        info = default;
+        if (failed) return false;
+        try
+        {
+            if (fInfo == null)
+            {
+                fInfo = typeof(SpaceEngineers.Game.Entities.Blocks.MyAirVent).GetField("m_blockRoomInfo", BindingFlags.Instance | BindingFlags.NonPublic);
+                pValue = fInfo?.FieldType.GetProperty("Value");
+                if (pValue == null) { failed = true; return false; }
+            }
+            if (!(pValue.GetValue(fInfo.GetValue(v)) is SpaceEngineers.Game.Entities.Blocks.MyAirVentBlockRoomInfo r)) return false;
+            info = r;
+            return true;
+        }
+        catch { failed = true; return false; }
     }
 }

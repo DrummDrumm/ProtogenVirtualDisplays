@@ -356,8 +356,9 @@ internal static class ShipNav
                 r.Action = "STOCKPILE"; r.ActionLit = stock; r.Do = () => tank.Stockpile = !stock;
                 break;
             case IMyAirVent vent:
-                r.Value = vent.CanPressurize ? Pct(vent.GetOxygenLevel()) : "LEAK";
-                r.Warn = !vent.CanPressurize;
+                VentRoom.Read(vent, out bool airtight, out float air);
+                r.Value = airtight ? Pct(air) : "LEAK";
+                r.Warn = !airtight;
                 bool out_ = vent.Depressurize;
                 r.Action = out_ ? "DEPRESS" : "PRESSURE"; r.ActionLit = out_; r.Do = () => vent.Depressurize = !out_;
                 break;
