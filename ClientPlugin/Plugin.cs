@@ -84,7 +84,24 @@ internal static class GamePlayDrawPatch
             if (VdConfig.Current.HideWithGameHud && (!MyHud.IsVisible || MyHud.MinimalHud || MyHud.IsHudMinimal)) { DeskCamera.Clear(); return; }
             // the full-screen dock camera (Docking Solutions plugin) owns the screen: no virtual screens, no feeds
             if (DockingLink.Showing) { Desk.Hide(); DeskCamera.Clear(); return; }
+            // The screens' billboards go under every other one of this frame. They are drawn after post-processing, a
+            // pass the game doesn't sort: later in the list is on top. Other HUDs made of the same billboards (Rich HUD
+            // menus such as Flip and Burn's N list, Text HUD) were added during the game's Draw, before this, so the
+            // screens covered them.
+            var list = VRageRender.MyRenderProxy.BillboardsWrite;
+            int before;
+            lock (list) before = list.Count;
             Desk.Draw();
+            lock (list)
+            {
+                int added = list.Count - before;
+                if (added > 0 && before > 0 && before <= list.Count)
+                {
+                    var mine = list.GetRange(before, added);
+                    list.RemoveRange(before, added);
+                    list.InsertRange(0, mine);
+                }
+            }
         }
         catch (Exception e) { Plugin.Log.Throttled("draw failed: " + e); }
     }
