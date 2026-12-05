@@ -128,7 +128,9 @@ internal static class Desk
     private static double hitFocal;
     private static Rectangle hitFull;
 
-    private static bool Fresh(int i) => frame - slots[i].HitFrame <= 10 && (DeskCamera.IsGroup(slots[i].App) || DeskCamera.Block(slots[i].App) != null || ShipApps.Is(slots[i].App));
+    // the screens the cursor works on: cameras, the ship apps, and other plugins' apps when one of them takes the wheel
+    private static bool Fresh(int i) => frame - slots[i].HitFrame <= 10 && (DeskCamera.IsGroup(slots[i].App) || DeskCamera.Block(slots[i].App) != null || ShipApps.Is(slots[i].App)
+        || (VdApi.HasWheel && !string.IsNullOrEmpty(slots[i].App) && !Own(slots[i].App)));
 
     /// <summary>The thing to click at a point of a screen (its own pixels), the topmost first.</summary>
     public static bool ZoneAt(int slot, float x, float y, out VdCanvas.ClickZone zone)
@@ -286,6 +288,7 @@ internal static class Desk
 
             hitForward = cm.Forward; hitRight = cm.Right; hitUp = cm.Up; hitFocal = f; hitFull = full;
             int opacity = desk.Opacity;
+            var placed = Place(layout, apps, eye, m, dist);
             for (int i = 0; i < layout.Count && i < Slots; i++)
             {
                 var sl = slots[i];
@@ -294,11 +297,7 @@ internal static class Desk
                 var pl = layout[i];
                 bool target = app.Equals(TargetKey, StringComparison.OrdinalIgnoreCase);
                 if (target && pipAt == null) pipAt = Offscreen(full);
-                double y = MathHelper.ToRadians(pl.Yaw), p = MathHelper.ToRadians(pl.Pitch);
-                Vector3D dir = Vector3D.Normalize(m.Forward * Math.Cos(p) * Math.Cos(y) + m.Right * Math.Cos(p) * Math.Sin(y) + m.Up * Math.Sin(p));
-                Vector3D centre = eye + dir * dist;
-                // the panel: flat, facing your eyes from where it hangs, upright to the seat, as wide as its angle on the grid
-                double wm = 2 * dist * Math.Tan(MathHelper.ToRadians(pl.AngleW) / 2), hm = wm / pl.Aspect;
+                var (centre, dir, wm, hm) = placed[i];
                 var d = centre - cam.Position;
                 double z = Vector3D.Dot(d, cm.Forward);
                 double range = Math.Max(0.15, d.Length());
@@ -427,6 +426,61 @@ internal static class Desk
     /// SpriteRedirect) are drawn into its render target, and the panel is a billboard with that material, so it stays put
     /// and is seen at an angle as you look round.
     /// </summary>
+    /// <summary>
+    /// Where each screen hangs: (centre, facing direction, width, height in metres). A screen alone is flat, faces your eyes from
+    /// where it hangs, is upright to the seat and as wide as its angle on the grid. Screens that share an edge on the grid (with
+    /// an app on them) are one group, laid on one flat plane that faces your eyes from the group's middle, so they keep one angle
+    /// and their edges meet. A group wider or taller than 120° can't be one flat plane: its screens hang alone.
+    /// </summary>
+    private static (Vector3D Centre, Vector3D Dir, double W, double H)[] Place(IList<ScreenPlace> layout, IList<string> apps, Vector3D eye, MatrixD m, double dist)
+    {
+        int n = Math.Min(layout.Count, Slots);
+        var res = new (Vector3D, Vector3D, double, double)[n];
+        var group = new int[n];
+        for (int i = 0; i < n; i++) group[i] = i;
+        int Root(int i) { while (group[i] != i) i = group[i] = group[group[i]]; return i; }
+        bool Shown(int i) => i < apps.Count && apps[i].Length > 0;
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                if (Shown(i) && Shown(j) && Touch(layout[i], layout[j])) group[Root(i)] = Root(j);
+
+        Vector3D Dir(double yawDeg, double pitchDeg)
+        {
+            double y = MathHelper.ToRadians(yawDeg), p = MathHelper.ToRadians(pitchDeg);
+            return Vector3D.Normalize(m.Forward * Math.Cos(p) * Math.Cos(y) + m.Right * Math.Cos(p) * Math.Sin(y) + m.Up * Math.Sin(p));
+        }
+        for (int i = 0; i < n; i++)
+        {
+            var pl = layout[i];
+            // the group's box on the grid, in cells
+            int x0 = pl.X, y0 = pl.Y, x1 = pl.X + pl.CellsW, y1 = pl.Y + pl.CellsH, r = Root(i);
+            for (int j = 0; j < n; j++)
+                if (j != i && Root(j) == r)
+                {
+                    var o = layout[j];
+                    x0 = Math.Min(x0, o.X); y0 = Math.Min(y0, o.Y); x1 = Math.Max(x1, o.X + o.CellsW); y1 = Math.Max(y1, o.Y + o.CellsH);
+                }
+            if ((x1 - x0) * DeskLayout.Cell > 120 || (y1 - y0) * DeskLayout.Cell > 120) { x0 = pl.X; y0 = pl.Y; x1 = pl.X + pl.CellsW; y1 = pl.Y + pl.CellsH; }
+            var dir = Dir((x0 + x1) / 2.0 * DeskLayout.Cell, -(y0 + y1) / 2.0 * DeskLayout.Cell);
+            // metres per cell on the plane: the group's width spans its angle, as a lone screen's does
+            double cell = 2 * dist * Math.Tan(MathHelper.ToRadians((x1 - x0) * DeskLayout.Cell) / 2) / (x1 - x0);
+            Vector3D up = m.Up - dir * Vector3D.Dot(m.Up, dir);
+            if (up.LengthSquared() < 1e-8) up = m.Up; else up.Normalize();
+            Vector3D right = Vector3D.Cross(dir, up);
+            double dx = pl.X + pl.CellsW / 2.0 - (x0 + x1) / 2.0, dy = pl.Y + pl.CellsH / 2.0 - (y0 + y1) / 2.0;   // grid y counts down
+            res[i] = (eye + dir * dist + right * (dx * cell) - up * (dy * cell), dir, pl.CellsW * cell, pl.CellsH * cell);
+        }
+        return res;
+    }
+
+    /// <summary>Two screens sharing part of an edge (not just a corner).</summary>
+    private static bool Touch(ScreenPlace a, ScreenPlace b)
+    {
+        bool side = (a.X + a.CellsW == b.X || b.X + b.CellsW == a.X) && a.Y < b.Y + b.CellsH && b.Y < a.Y + a.CellsH;
+        bool stack = (a.Y + a.CellsH == b.Y || b.Y + b.CellsH == a.Y) && a.X < b.X + b.CellsW && b.X < a.X + a.CellsW;
+        return side || stack;
+    }
+
     private static void DrawPanel(Slot sl, MyCockpit seat, string app, int i, ScreenPlace pl, Vector3D centre, Vector3D dir, Vector3D seatUp, double wm, double hm, float pxH, int opacity)
     {
         // how sharp: the height it shows at, in the materials' steps, held through small changes (each change redraws it)
@@ -841,8 +895,16 @@ internal static class Desk
             }
             catch (Exception e) { Plugin.Log.Throttled(p.Name + " app list failed: " + e.Message); }
         }
+        // the drive status's single-drive panels: only for the drives this ship has
+        int drives = 4;
+        try { if (seat is MyCubeBlock cb && cb.CubeGrid != null) drives = Math.Max(1, DriveStatus.Read(cb.CubeGrid).Drives.Count); } catch { }
         foreach (var a in ShipApps.All)
+        {
+            var panel = Panels.ByKey(a.Key);
+            if (panel != null && panel.ParentKey == ShipApps.Drives && panel.Slug.StartsWith("drive", StringComparison.Ordinal)
+                && int.TryParse(panel.Slug.Substring(5), out int n) && n > drives) continue;
             if (seen.Add(a.Key)) list.Add(a);
+        }
         if (seen.Add(TargetKey))
             list.Add((TargetKey, "CAM - Target camera", "The Target View plugin's camera view of your locked target, moved onto this screen"));
         // live camera feeds: your connector's dock camera, and every camera block on this ship you may use

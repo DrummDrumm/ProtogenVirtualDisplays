@@ -103,7 +103,35 @@ internal static class VdApi
         ["SetShipPictures"] = new Action<string, Func<IMyCubeGrid, float, List<Vector3I>, Dictionary<string, object>>>(SetShipPictures),
         ["SetTargetOverlay"] = new Action<string, Func<Vector4, bool>>(SetTargetOverlay),
         ["CameraView"] = new Func<Sandbox.ModAPI.IMyCameraBlock, MatrixD>(CameraView),
+        ["SetAppWheel"] = new Action<string, Func<IMyCubeBlock, string, int, double, bool>>(SetAppWheel),
     };
+
+    /// <summary>The app providers' wheel handlers, by provider name: (seat, key, slot, notches up +) -> used.</summary>
+    private static readonly Dictionary<string, Func<IMyCubeBlock, string, int, double, bool>> wheels = new Dictionary<string, Func<IMyCubeBlock, string, int, double, bool>>();
+
+    public static bool HasWheel => wheels.Count > 0;
+
+    private static void SetAppWheel(string name, Func<IMyCubeBlock, string, int, double, bool> wheel)
+    {
+        if (string.IsNullOrEmpty(name)) return;
+        if (wheel == null) wheels.Remove(name);
+        else
+        {
+            if (!wheels.ContainsKey(name)) Plugin.Log.Write(name + " takes the mouse wheel on its apps");
+            wheels[name] = wheel;
+        }
+    }
+
+    /// <summary>The mouse wheel turned over a provider's app: true when one of them used it.</summary>
+    public static bool Wheel(IMyCubeBlock seat, string key, int slot, double notches)
+    {
+        foreach (var kv in wheels)
+        {
+            try { if (kv.Value(seat, key, slot, notches)) return true; }
+            catch (Exception e) { Plugin.Log.Throttled(kv.Key + " failed on the wheel: " + e.Message); }
+        }
+        return false;
+    }
 
     private static MatrixD CameraView(Sandbox.ModAPI.IMyCameraBlock camera) =>
         camera is Sandbox.Game.Entities.MyCameraBlock c && !c.Closed ? DeskCamera.View(Desk.Seat(), c) : MatrixD.Identity;
@@ -142,7 +170,11 @@ internal static class VdApi
         }
     }
 
-    private static void RemoveApps(string name) => Providers.RemoveAll(p => p.Name == name);
+    private static void RemoveApps(string name)
+    {
+        Providers.RemoveAll(p => p.Name == name);
+        wheels.Remove(name);
+    }
 
     private static void SetTheme(Dictionary<string, object> theme)
     {

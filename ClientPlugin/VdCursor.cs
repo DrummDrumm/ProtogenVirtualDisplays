@@ -54,6 +54,15 @@ internal static class VdCursor
         {
             // a ship app: its sections, buttons and keys; right click steps back out
             SetHover((-1, CamHotbar.Kind.None, 0));
+            // the wheel: to an app from another plugin that takes it (the system map zooms)
+            int turn = input.DeltaMouseScrollWheelValue();
+            if (turn != 0 && VdApi.HasWheel && SharedCursor.Claim(Owner) && VdApi.Wheel(seat, app, slot, Math.Max(-4, Math.Min(4, turn / 120.0))))
+            {
+                Desk.Redraw(slot);
+                return;
+            }
+            // another plugin's app takes the wheel only: no keys or DETAILS button of the ship apps on it
+            if (!ShipApps.Is(app)) { SetScreen(-1); SetKey((-1, default, null)); return; }
             SetScreen(slot);
             if (input.IsNewRightMousePressed())
             {

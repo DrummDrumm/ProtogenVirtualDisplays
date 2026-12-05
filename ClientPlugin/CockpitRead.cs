@@ -68,7 +68,7 @@ internal static partial class Cockpit
                 case IMyShipConnector _: f = Fn.Connectors; break;
                 case IMyLandingGear _: f = Fn.Gear; break;
                 case IMyLightingBlock _: f = Fn.Lights; break;
-                case IMyDoor _: f = Fn.Doors; on = b.IsFunctional; break;
+                case IMyDoor _: f = ShipApps.IsAirlock(b) ? Fn.Airlocks : Fn.Doors; on = b.IsFunctional; break;
                 case IMySensorBlock _: case IMyOreDetector _: f = Fn.Sensors; break;
                 case IMyCargoContainer _: f = Fn.Cargo; on = b.IsFunctional; break;
                 default: continue;

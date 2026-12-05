@@ -122,6 +122,9 @@ internal static class Panels
         return at < 0 || name.Contains("(power history)") || name.Contains("detailed") ? name : name.Substring(0, at);
     }
 
+    /// <summary>A panel's name for the LCD script list, which cuts long names off: "and" as "/", battery as batt.</summary>
+    private static string Brief(string name) => name.Replace(" and ", "/").Replace(", ", "/").Replace("battery", "batt");
+
     /// <summary>The app list with each console's panels right after it.</summary>
     public static (string Key, string Label, string Tip)[] WithPanels((string Key, string Label, string Tip)[] apps) =>
         apps.SelectMany(a => new[] { a }.Concat(All.Where(p => p.ParentKey == a.Key).Select(p =>
@@ -129,36 +132,47 @@ internal static class Panels
 
     /// <summary>The LCD script list with each console's panels right after it.</summary>
     public static (string Id, string Name)[] WithPanels((string Id, string Name)[] apps) =>
-        apps.SelectMany(a => new[] { a }.Concat(All.Where(p => p.ParentId == a.Id).Select(p => (p.Id, Short(a.Name) + ": " + p.Name)))).ToArray();
+        apps.SelectMany(a => new[] { a }.Concat(All.Where(p => p.ParentId == a.Id).Select(p => (p.Id, Short(a.Name) + ": " + Brief(p.Name))))).ToArray();
+
+    /// <summary>How far a panel may be stretched one way to fill a screen of another shape (text keeps its shape).</summary>
+    private const float Stretch = 1.3f;
 
     /// <summary>
     /// A painter that shows one panel on a screen: give the console the returned box to draw in, and what it draws inside
-    /// the panel lands filling <paramref name="screen"/>.
+    /// the panel lands filling <paramref name="screen"/>. A panel of another shape than the screen is stretched up to
+    /// <see cref="Stretch"/> the long way, so it fills more of the screen; only the margins that are left stay empty.
     /// </summary>
     public static ReactorApp.IPaint Zoom(ReactorApp.IPaint inner, Panel panel, RectangleF screen, out RectangleF box)
     {
         float pad = Math.Min(screen.Width, screen.Height) * 0.015f;
         float pw = panel.X1 - panel.X0, ph = panel.Y1 - panel.Y0;
-        float k = Math.Min((screen.Width - 2 * pad) / pw, (screen.Height - 2 * pad) / ph);
-        float left = screen.X + (screen.Width - pw * k) / 2, top = screen.Y + (screen.Height - ph * k) / 2;
+        float kx = (screen.Width - 2 * pad) / pw, ky = (screen.Height - 2 * pad) / ph, k = Math.Min(kx, ky);
+        float fx = Math.Min(kx / k, Stretch), fy = Math.Min(ky / k, Stretch);
+        // the console is drawn at k as before; the window spreads what lands in the panel by fx, fy round its corner
+        float left = screen.X + (screen.Width - pw * k * fx) / 2, top = screen.Y + (screen.Height - ph * k * fy) / 2;
         box = new RectangleF(left - panel.X0 * k, top - panel.Y0 * k, panel.Dw * k, panel.Dh * k);
-        return new Window(inner, screen, box, left, top, left + pw * k, top + ph * k, panel.Grow);
+        return new Window(inner, screen, box, left, top, left + pw * k, top + ph * k, panel.Grow, fx, fy);
     }
 
     private sealed class Window : ReactorApp.IPaint, Cockpit.IZones
     {
         public void Zone(float x, float y, float w, float h, int fn)
         {
-            if (In(x + w / 2, y + h / 2)) (p as Cockpit.IZones)?.Zone(x, y, w, h, fn);
+            if (In(x + w / 2, y + h / 2)) (p as Cockpit.IZones)?.Zone(X(x), Y(y), w * fx, h * fy, fn);
         }
         private readonly ReactorApp.IPaint p;
         private readonly RectangleF screen, box;
-        private readonly float l, t, r, b, grow;
+        private readonly float l, t, r, b, grow, fx, fy;
 
-        public Window(ReactorApp.IPaint p, RectangleF screen, RectangleF box, float l, float t, float r, float b, float grow)
+        public Window(ReactorApp.IPaint p, RectangleF screen, RectangleF box, float l, float t, float r, float b, float grow, float fx = 1, float fy = 1)
         {
-            this.p = p; this.screen = screen; this.box = box; this.l = l; this.t = t; this.r = r; this.b = b; this.grow = grow;
+            this.p = p; this.screen = screen; this.box = box; this.l = l; this.t = t; this.r = r; this.b = b; this.grow = grow; this.fx = fx; this.fy = fy;
         }
+
+        // the console's place (unstretched) to the screen's
+        private float X(float x) => l + (x - l) * fx;
+        private float Y(float y) => t + (y - t) * fy;
+        private float F => Math.Min(fx, fy);
 
         private bool In(float x, float y) => x >= l && x <= r && y >= t && y <= b;
 
@@ -171,11 +185,11 @@ internal static class Panels
                 return;
             }
             float x0 = Math.Max(x, l), y0 = Math.Max(y, t), x1 = Math.Min(x + w, r), y1 = Math.Min(y + h, b);
-            if (x1 > x0 && y1 > y0) p.Rect(x0, y0, x1 - x0, y1 - y0, c);
+            if (x1 > x0 && y1 > y0) p.Rect(X(x0), Y(y0), (x1 - x0) * fx, (y1 - y0) * fy, c);
         }
 
-        public void Dot(float cx, float cy, float rad, Color c) { if (In(cx, cy)) p.Dot(cx, cy, rad, c); }
-        public void Ellipse(float cx, float cy, float rx, float ry, Color c) { if (In(cx, cy)) p.Ellipse(cx, cy, rx, ry, c); }
+        public void Dot(float cx, float cy, float rad, Color c) { if (In(cx, cy)) p.Dot(X(cx), Y(cy), rad * F, c); }
+        public void Ellipse(float cx, float cy, float rx, float ry, Color c) { if (In(cx, cy)) p.Ellipse(X(cx), Y(cy), rx * fx, ry * fy, c); }
 
         public void Line(float x1, float y1, float x2, float y2, float th, Color c)
         {
@@ -190,7 +204,7 @@ internal static class Panels
                 return true;
             }
             if (!Edge(-dx, x1 - l) || !Edge(dx, r - x1) || !Edge(-dy, y1 - t) || !Edge(dy, b - y1)) return;
-            p.Line(x1 + dx * from, y1 + dy * from, x1 + dx * to, y1 + dy * to, th, c);
+            p.Line(X(x1 + dx * from), Y(y1 + dy * from), X(x1 + dx * to), Y(y1 + dy * to), th, c);
         }
 
         public void Text(string s, float x, float y, float px, Color c, Align a, bool mono)
@@ -206,13 +220,14 @@ internal static class Panels
                 y -= (bigger - px) / 2;
                 px = bigger;
             }
-            p.Text(s, x, y, px, c, a, mono);
+            // the text keeps its shape: its place moves with the stretch (its top, so a line stays on its row)
+            p.Text(s, X(x), Y(y), px, c, a, mono);
         }
 
-        public void Tri(float cx, float cy, float w, float h, float rot, Color c) { if (In(cx, cy)) p.Tri(cx, cy, w, h, rot, c); }
+        public void Tri(float cx, float cy, float w, float h, float rot, Color c) { if (In(cx, cy)) p.Tri(X(cx), Y(cy), w * fx, h * fy, rot, c); }
         public void Image(string hud, string lcd, float cx, float cy, float w, float h, float rot, Color c)
         {
-            if (In(cx, cy)) p.Image(hud, lcd, cx, cy, w, h, rot, c);
+            if (In(cx, cy)) p.Image(hud, lcd, X(cx), Y(cy), w * fx, h * fy, rot, c);
         }
     }
 }

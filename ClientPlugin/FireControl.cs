@@ -114,7 +114,8 @@ internal static partial class FireControl
         {
             float y = 96 + i * 29;
             int gi = first + i;
-            if (gi >= d.Guns.Count) { pen.Box(234, y, 392, y + 22, 1, CyD); continue; }
+            // no empty rows past the ship's guns (one, when it has none)
+            if (gi >= d.Guns.Count) { if (gi == 0) pen.Box(234, y, 392, y + 22, 1, CyD); continue; }
             var g = d.Guns[gi];
             Color tc = g.Tone == 3 ? Red : g.Tone == 2 ? Gold : g.Tone == 1 ? Cy : Mix(Cy, Bg, 0.5f);
             if (gi == d.Sel)

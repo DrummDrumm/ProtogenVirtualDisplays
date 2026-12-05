@@ -301,6 +301,13 @@ internal static class ShipApps
         return (gas, s.D?.WaterL ?? 0, s.D != null && s.D.Water > 0 ? s.D.WaterL / s.D.Water : 0);
     }
 
+    /// <summary>
+    /// An airlock: a door-type block whose subtype says airlock (SDX2's sdx_airlock* blocks are advanced doors). The screens
+    /// count airlocks apart from doors.
+    /// </summary>
+    internal static bool IsAirlock(MyCubeBlock b) =>
+        b is Sandbox.ModAPI.Ingame.IMyDoor && (b.BlockDefinition?.Id.SubtypeName ?? "").IndexOf("airlock", StringComparison.OrdinalIgnoreCase) >= 0;
+
     /// <summary>The gas a tank holds: its definition's, else from its name (SDX2's water tanks are oxygen-tank blocks).</summary>
     internal static string GasOf(MyCubeBlock b)
     {

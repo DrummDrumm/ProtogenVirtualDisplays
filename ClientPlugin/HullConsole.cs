@@ -79,7 +79,8 @@ internal static partial class HullConsole
         DataRows(pen, 46, 322, 262, d.Comms);
         Heading(pen, 44, 524, "DRIVES", "::");
         CtrlRows(pen, 42, 540, 266, d.Drives);
-        for (int i = 0; i < 2; i++)
+        // a lamp block per drive the ship has (one saying none when there's none)
+        for (int i = 0; i < Math.Max(1, Math.Min(2, d.Drives.Count)); i++)
             Squares(pen, 42 + i * 142, 654, i < d.Drives.Count ? Clip(d.Drives[i].Key, 3) : "D" + (i + 1), i < d.Drives.Count ? d.Drives[i].Lamps : "000000", Blue);
 
         // ---- middle: the ship
@@ -136,7 +137,7 @@ internal static partial class HullConsole
         DataRows(pen, 898, 322, 262, d.Cargo);
         T(pen, "::WEAPONS", 1158, 524, 15, Wh, Align.Right);
         CtrlRows(pen, 894, 540, 266, d.Guns);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < Math.Max(1, Math.Min(2, d.Guns.Count)); i++)
             Squares(pen, 896 + i * 140, 654, i < d.Guns.Count ? Clip(d.Guns[i].Key, 3) : "W" + (i + 1), i < d.Guns.Count ? d.Guns[i].Lamps : "000000", Blue);
     }
 }

@@ -236,18 +236,18 @@ internal static class ShipNav
 
     // ------------------------------------------------------------------ the detail list
 
-    private enum Cat { Damaged, Drives, Rcs, Gyros, Reactors, Batteries, Solar, Water, Oxygen, Hydrogen, Generators, Vents, Doors, Lights, Comms, Dock, Cargo, Weapons, Sensors }
+    private enum Cat { Damaged, Drives, Rcs, Gyros, Reactors, Batteries, Solar, Water, Oxygen, Hydrogen, Generators, Vents, Doors, Lights, Comms, Dock, Cargo, Weapons, Sensors, Airlocks }
 
     private static readonly string[] CatNames =
     {
         "DAMAGED", "DRIVES", "RCS", "GYROS", "REACTORS", "BATTERIES", "SOLAR", "WATER", "OXYGEN", "HYDROGEN", "O2 GEN", "VENTS", "DOORS", "LIGHTS", "COMMS", "DOCKING",
-        "CARGO", "WEAPONS", "SENSORS",
+        "CARGO", "WEAPONS", "SENSORS", "AIRLOCKS",
     };
 
     private static readonly Cat[] Power = { Cat.Reactors, Cat.Batteries, Cat.Solar };
     private static readonly Cat[] Propulsion = { Cat.Drives, Cat.Rcs, Cat.Gyros };
     private static readonly Cat[] Tanks = { Cat.Water, Cat.Oxygen, Cat.Hydrogen, Cat.Generators };
-    private static readonly Cat[] Air = { Cat.Vents, Cat.Doors, Cat.Oxygen, Cat.Generators };
+    private static readonly Cat[] Air = { Cat.Vents, Cat.Doors, Cat.Airlocks, Cat.Oxygen, Cat.Generators };
 
     /// <summary>The lists behind an app or panel, by what its key says; every one for a general screen.</summary>
     private static Cat[] Tabs(string key)
@@ -270,8 +270,8 @@ internal static class ShipNav
                 case "channels": case "keypad": case "terminal": case "messages": case "signals": case "compass": case "radar": case "alert": case "contactlist": return new[] { Cat.Comms, Cat.Sensors };
                 case "rooms": case "doors": return Air;
                 case "tankcards": case "totals": case "cards": case "trends": return new[] { Cat.Water, Cat.Oxygen, Cat.Hydrogen, Cat.Batteries };
-                case "attention": case "statusdials": return new[] { Cat.Damaged, Cat.Vents, Cat.Doors };
-                case "lamps": case "modules": case "servicelist": return new[] { Cat.Vents, Cat.Doors, Cat.Lights, Cat.Generators };
+                case "attention": case "statusdials": return new[] { Cat.Damaged, Cat.Vents, Cat.Doors, Cat.Airlocks };
+                case "lamps": case "modules": case "servicelist": return new[] { Cat.Vents, Cat.Doors, Cat.Airlocks, Cat.Lights, Cat.Generators };
                 case "emitters": return new[] { Cat.Comms, Cat.Sensors, Cat.Drives };
             }
         else
@@ -288,7 +288,7 @@ internal static class ShipNav
                 case ShipApps.Comms: case ShipApps.AviSensors: return new[] { Cat.Comms, Cat.Sensors };
                 case ShipApps.CkDock: case ShipApps.CkReticle: return new[] { Cat.Dock, Cat.Lights, Cat.Comms };
             }
-        return new[] { Cat.Damaged, Cat.Drives, Cat.Reactors, Cat.Batteries, Cat.Water, Cat.Oxygen, Cat.Doors, Cat.Vents, Cat.Lights, Cat.Dock, Cat.Weapons, Cat.Cargo, Cat.Comms };
+        return new[] { Cat.Damaged, Cat.Drives, Cat.Reactors, Cat.Batteries, Cat.Water, Cat.Oxygen, Cat.Doors, Cat.Airlocks, Cat.Vents, Cat.Lights, Cat.Dock, Cat.Weapons, Cat.Cargo, Cat.Comms };
     }
 
     private struct Row
@@ -321,7 +321,8 @@ internal static class ShipNav
             case Cat.Hydrogen: return b is Ingame.IMyGasTank && ShipApps.GasOf(b) == "Hydrogen";
             case Cat.Generators: return b is Ingame.IMyGasGenerator;
             case Cat.Vents: return b is IMyAirVent;
-            case Cat.Doors: return b is Ingame.IMyDoor;
+            case Cat.Doors: return b is Ingame.IMyDoor && !ShipApps.IsAirlock(b);
+            case Cat.Airlocks: return ShipApps.IsAirlock(b);
             case Cat.Lights: return b is Ingame.IMyLightingBlock;
             case Cat.Comms: return b is Ingame.IMyRadioAntenna || b is Ingame.IMyBeacon || b is Ingame.IMyLaserAntenna;
             case Cat.Dock: return b is Ingame.IMyShipConnector || b is IMyLandingGear;

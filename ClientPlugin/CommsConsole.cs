@@ -291,6 +291,8 @@ internal static class CommsConsole
         history.Clear();
         var hist = session.ChatSystem?.ChatHistory;
         hist?.GetCompleteHistory(ref history);
+        // plus what a chat filter kept out of the game's history: the screens show every message, the HUD stays filtered
+        ChatLog.AddMissing(history);
         foreach (var it in history)
         {
             if (it == null || string.IsNullOrEmpty(it.Text)) continue;
@@ -302,7 +304,7 @@ internal static class CommsConsole
         if (msgs.Count == 0 && MyHud.Chat?.Messages != null)
             foreach (var it in MyHud.Chat.Messages)
                 if (it != null && !string.IsNullOrEmpty(it.Message))
-                    msgs.Add(new Msg { At = it.Timestamp, From = string.IsNullOrEmpty(it.Sender) ? "SERVER" : it.Sender, Text = it.Message, Channel = "GLOBAL", Out = it.Sender == myName && myName != "" });
+                    msgs.Add(new Msg { At = it.Timestamp.ToUniversalTime(), From = string.IsNullOrEmpty(it.Sender) ? "SERVER" : it.Sender, Text = it.Message, Channel = "GLOBAL", Out = it.Sender == myName && myName != "" });
         msgs.Sort((a, b) => b.At.CompareTo(a.At));
         if (msgs.Count > 40) msgs.RemoveRange(40, msgs.Count - 40);
         // new since last read
@@ -318,7 +320,7 @@ internal static class CommsConsole
             }
         }
         if (msgs.Count > 0 && msgs[0].At > d.LastMsg) d.LastMsg = msgs[0].At;
-        else if (firstRead) d.LastMsg = DateTime.Now;
+        else if (firstRead) d.LastMsg = DateTime.UtcNow; // the game's chat history is stamped in UTC
         d.Chat.Clear(); d.Chat.AddRange(msgs);
         Array.Clear(d.ChanCount, 0, 3);
         foreach (var m in msgs) d.ChanCount[m.Channel == "FACTION" ? 1 : m.Channel == "PRIVATE" ? 2 : 0]++;
@@ -415,7 +417,8 @@ internal static class CommsConsole
     {
         Header(pen, x0, x0 + 310, 24, "CH-01A0421", "COMMUNICATION CHANNELS");
         // a key per transmitter, lit while it broadcasts (laser antennas while linked)
-        for (int i = 0; i < 8; i++)
+        // only the ship's transmitters (one blank key when it has none)
+        for (int i = 0; i < Math.Max(1, Math.Min(8, d.Txs.Count)); i++)
         {
             float x = x0 + 10 + (i % 4) * 42, y = 62 + (i / 4) * 54;
             var tx = i < d.Txs.Count ? d.Txs[i] : null;
@@ -435,7 +438,7 @@ internal static class CommsConsole
         {
             float y = 62 + i * 30;
             Switch(pen, bx, y, band[i], band[i] ? bands[i] : bands[i]);
-            if (i >= d.Txs.Count) { pen.Text("--", sx - 4, y + 4, 7, CD, Align.Right); pen.Box(sx, y, sx + 24, y + 16, 1, CD); continue; }
+            if (i >= d.Txs.Count) continue;
             var tx = d.Txs[i];
             Switch(pen, sx, y, tx.Broadcasting);
             pen.Text(Short(tx.Name, 9), sx - 4, y + 4, 7, tx.Functional ? CM : Bad, Align.Right);
@@ -485,6 +488,7 @@ internal static class CommsConsole
         for (int k = 0; k < 3; k++)
         {
             float x = x0 + 166 + k * 46;
+            if (k >= ladders.Count && k > 0) continue;   // no empty ladders past the ship's radios and beacons
             pen.Rect(x, 282, 24, 174, new Color(10, 18, 40)); pen.Box(x, 282, x + 24, 456, 1, k < ladders.Count ? CM : CD);
             if (k >= ladders.Count) continue;
             var tx = ladders[k];
@@ -584,24 +588,27 @@ internal static class CommsConsole
         pen.Line(x, y, x, y + Math.Max(10, h * f), 3, C);
     }
 
+    /// <summary>The text size of the table rows: big enough to read on a small cockpit screen.</summary>
+    private const float Row = 9f;
+
     private static void Traffic(Pen pen, Data d, float x0, float x1, float y, int rows)
     {
         Header(pen, x0, x1, y, "MSG-01A0032", "MESSAGE TRAFFIC");
         float w = x1 - x0, hy = y + 22;
         float cFrom = x0 + 4, cTime = x0 + w * 0.26f, cMsg = x0 + w * 0.40f, cCh = x1 - 10;
         Table(pen, x0, x1, hy, new[] { (cFrom, "FROM", Align.Left), (cTime, "TIME", Align.Left), (cMsg, "MESSAGE", Align.Left), (cCh, "CHANNEL", Align.Right) });
-        int msgCols = (int)((cCh - 52 - cMsg) / (7.5f * 0.65f));
-        int fromCols = (int)((cTime - cFrom - 6) / (7.5f * 0.65f));
+        int msgCols = (int)((cCh - 52 - cMsg) / (Row * 0.65f));
+        int fromCols = (int)((cTime - cFrom - 6) / (Row * 0.65f));
         if (d.Chat.Count == 0) pen.Text("NO TRAFFIC", (x0 + x1) / 2, hy + 40, 10, CD, Align.Center, false);
         for (int i = 0; i < rows && i < d.Chat.Count; i++)
         {
             var m = d.Chat[i];
             float ry = hy + 18 + i * 19;
-            var col = i == 0 ? Wh : m.Out ? CM : C;
-            pen.Text(Short((m.Out ? "> " : "") + m.From.ToUpperInvariant(), fromCols), cFrom, ry, 7.5f, col);
-            pen.Text(m.At.ToString("HH:mm", ReactorApp.C), cTime, ry, 7.5f, C);
-            pen.Text(Short(m.Text.Replace('\n', ' '), msgCols), cMsg, ry, 7.5f, col);
-            pen.Text(m.Channel, cCh, ry, 7.5f, m.Channel == "FACTION" ? Grn : m.Channel == "PRIVATE" ? Amb : CM, Align.Right);
+            var col = m.Out ? C : Wh;
+            pen.Text(Short((m.Out ? "> " : "") + m.From.ToUpperInvariant(), fromCols), cFrom, ry, Row, col);
+            pen.Text(m.At.ToLocalTime().ToString("HH:mm", ReactorApp.C), cTime, ry, Row, C);
+            pen.Text(Short(m.Text.Replace('\n', ' '), msgCols), cMsg, ry, Row, col);
+            pen.Text(m.Channel, cCh, ry, Row, m.Channel == "FACTION" ? Grn : m.Channel == "PRIVATE" ? Amb : CM, Align.Right);
         }
         Scroll(pen, x1 - 4, hy + 16, rows, Math.Min(rows, d.Chat.Count), d.Chat.Count);
         float by = hy + 22 + rows * 19, cw = Math.Min(86, (w - 60) / 3 - 20);
@@ -620,7 +627,7 @@ internal static class CommsConsole
         float w = x1 - x0, hy = y + 22;
         float cName = x0 + 4, cId = x0 + w * 0.40f, cDist = x0 + w * 0.72f, cRel = x1 - 10;
         Table(pen, x0, x1, hy, new[] { (cName, "SOURCE", Align.Left), (cId, "SIGNAL ID", Align.Left), (cDist, "RANGE", Align.Right), (cRel, "RELATION", Align.Right) });
-        int nameCols = (int)((cId - cName - 6) / (7.5f * 0.65f));
+        int nameCols = (int)((cId - cName - 6) / (Row * 0.65f));
         if (d.Sigs.Count == 0) pen.Text(d.Receiving > 0 ? "NO SIGNALS" : "NO RECEIVING ANTENNA", (x0 + x1) / 2, hy + 40, 10, CD, Align.Center, false);
         string[] rel = { "FRIENDLY", "NEUTRAL", "HOSTILE" };
         for (int i = 0; i < rows && i < d.Sigs.Count; i++)
@@ -628,10 +635,10 @@ internal static class CommsConsole
             var s = d.Sigs[i];
             float ry = hy + 18 + i * 19;
             var col = s.Rel == 2 ? Bad : s.Rel == 0 ? Grn : C;
-            pen.Text(Short(s.Name, nameCols), cName, ry, 7.5f, i == 0 ? Wh : C);
-            pen.Text(s.Code + " " + s.Kind, cId, ry, 7.5f, CM);
-            pen.Text(Dist(s.Dist), cDist, ry, 7.5f, C, Align.Right);
-            pen.Text(rel[s.Rel], cRel, ry, 7.5f, col, Align.Right);
+            pen.Text(Short(s.Name, nameCols), cName, ry, Row, Wh);
+            pen.Text(s.Code + " " + s.Kind, cId, ry, Row, CM);
+            pen.Text(Dist(s.Dist), cDist, ry, Row, C, Align.Right);
+            pen.Text(rel[s.Rel], cRel, ry, Row, col, Align.Right);
         }
         if (d.Sigs.Count > rows) pen.Text("+" + (d.Sigs.Count - rows) + " MORE", cDist, hy + 18 + rows * 19 - 2, 6.5f, CM, Align.Right);
         Scroll(pen, x1 - 4, hy + 16, rows, Math.Min(rows, d.Sigs.Count), d.Sigs.Count);
@@ -642,6 +649,120 @@ internal static class CommsConsole
             float x = x0 + 12 + i * (cw + 30);
             Chip(pen, x, by, cw, rel[i] + " " + d.RelCount[i], d.RelCount[i] > 0, cc[i]);
             if (i < 2) pen.Line(x + cw + 4, by + 12, x + cw + 26, by + 12, 1, CM);
+        }
+    }
+}
+
+/// <summary>
+/// The Comms app's own record of incoming chat. A chat filter plugin (Chat Filter) hides a message by skipping the HUD's
+/// chat handler, and that handler is also what puts it in the game's chat history, so the history never has it. This listens
+/// to the same multiplayer events itself, keeps the messages the game would have kept (the same channel rules as
+/// MyHudChat), and hands the history whichever of them it doesn't already have. Client-side only, and only messages this
+/// PC already received.
+/// </summary>
+internal static class ChatLog
+{
+    private const int Keep = 100;
+    private static readonly List<MyUnifiedChatItem> log = new List<MyUnifiedChatItem>();
+    private static Sandbox.Engine.Multiplayer.MyMultiplayerBase attached;
+
+    /// <summary>Listens to the current game's chat (again after a world change; a new world starts an empty log).</summary>
+    private static void Attach()
+    {
+        var mp = Sandbox.Engine.Multiplayer.MyMultiplayer.Static;
+        if (mp == attached) return;
+        try
+        {
+            if (attached != null) { attached.ChatMessageReceived -= OnChat; attached.ScriptedChatMessageReceived -= OnScripted; }
+        }
+        catch { }
+        attached = mp;
+        lock (log) log.Clear();
+        if (mp == null) return;
+        try { mp.ChatMessageReceived += OnChat; mp.ScriptedChatMessageReceived += OnScripted; }
+        catch (Exception e) { attached = null; Plugin.Log.Throttled("comms: can't listen to chat: " + e.Message); }
+    }
+
+    private static void Add(MyUnifiedChatItem item)
+    {
+        lock (log)
+        {
+            log.Add(item);
+            if (log.Count > Keep) log.RemoveRange(0, log.Count - Keep);
+        }
+    }
+
+    private static void OnChat(ulong steamUserId, string text, ChatChannel channel, long targetId, VRage.GameServices.ChatMessageCustomData? custom)
+    {
+        try
+        {
+            var s = MySession.Static;
+            var me = s?.LocalHumanPlayer;
+            if (me == null || string.IsNullOrEmpty(text)) return;
+            long myId = s.LocalPlayerId;
+            long sender = custom?.SenderId is ulong sid ? (long)sid : s.Players.TryGetIdentityId(steamUserId);
+            string author = custom?.AuthorName;
+            var now = DateTime.UtcNow;
+            switch (channel)
+            {
+                case ChatChannel.Private:
+                    if (targetId != myId && sender != myId) return;
+                    Add(MyUnifiedChatItem.CreatePrivateMessage(text, now, sender, targetId));
+                    return;
+                case ChatChannel.Faction:
+                    var theirs = s.Factions.TryGetPlayerFaction(sender);
+                    var mine = s.Factions.TryGetPlayerFaction(me.Identity.IdentityId);
+                    if (theirs == null || mine == null || theirs.FactionId != mine.FactionId) return;
+                    Add(MyUnifiedChatItem.CreateFactionMessage(text, now, sender, targetId));
+                    return;
+                case ChatChannel.GlobalScripted:
+                    Add(MyUnifiedChatItem.CreateScriptedMessage(text, now, string.IsNullOrEmpty(author) ? VRage.MyTexts.GetString(Sandbox.Game.Localization.MySpaceTexts.ChatBotName) : author));
+                    return;
+                case ChatChannel.BroadcastController:
+                    if (Sandbox.MySandboxGame.Config.MuteBroadcastControllers || me.Identity.IdentityId != targetId) return;
+                    Add(MyUnifiedChatItem.CreateScriptedMessage(VRage.MyTexts.SubstituteTexts(text), now, author));
+                    return;
+                case ChatChannel.ChatBot:
+                    Add(MyUnifiedChatItem.CreateChatbotMessage(text, now, sender, targetId));
+                    return;
+                default:
+                    Add(MyUnifiedChatItem.CreateGlobalMessage(text, now, sender));
+                    return;
+            }
+        }
+        catch (Exception e) { Plugin.Log.Throttled("comms: a chat message couldn't be kept: " + e.Message); }
+    }
+
+    private static void OnScripted(string message, string author, string font, Color color)
+    {
+        if (!string.IsNullOrEmpty(message)) Add(MyUnifiedChatItem.CreateScriptedMessage(message, DateTime.UtcNow, author));
+    }
+
+    /// <summary>
+    /// Adds to the game's history the messages this log has and it doesn't: the same text from the same sender (or author)
+    /// within 10 s of one already there counts as that one.
+    /// </summary>
+    public static void AddMissing(List<MyUnifiedChatItem> history)
+    {
+        Attach();
+        lock (log)
+        {
+            if (log.Count == 0) return;
+            var used = new bool[history.Count];
+            int n = history.Count;
+            foreach (var it in log)
+            {
+                bool found = false;
+                for (int i = 0; i < n && !found; i++)
+                {
+                    var h = history[i];
+                    if (used[i] || h == null || h.Text != it.Text) continue;
+                    if (!string.IsNullOrEmpty(it.CustomAuthor) ? h.CustomAuthor != it.CustomAuthor : h.SenderId != it.SenderId) continue;
+                    if (Math.Abs((h.Timestamp - it.Timestamp).TotalSeconds) > 10) continue;
+                    used[i] = found = true;
+                }
+                if (!found) history.Add(it);
+            }
         }
     }
 }

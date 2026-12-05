@@ -409,6 +409,8 @@ internal static class DriveStatus
         {
             float x = kind == 2 ? 30 + i * 310 : px0 + (i % 2) * 310;
             float y = kind == 2 ? 108 : 108 + (i / 2) * 278;
+            // only the drives the ship has (the first card stays, saying there's none)
+            if (i > 0 && i >= d.Drives.Count) continue;
             Panel(pen, i < d.Drives.Count ? d.Drives[i] : null, i, x, y, d, t);
         }
         if (kind == 0)
@@ -651,9 +653,10 @@ internal static class DriveStatus
         pen.Text(Pct(d.Thr), gx + 10, gy - r * 0.54f, 20, G, Align.Center, false);
         pen.Text("CORE OUTPUT", gx + 10, gy - r * 0.54f + 24, 9, GM, Align.Center, false);
 
-        // a bar per drive panel
-        float bx0 = x0 + w - 4 * 52 + 2, top = y0 + 50, bot = Math.Min(y0 + h - 20, gy);
-        for (int k = 0; k < 4; k++)
+        // a bar per drive panel, for the drives the ship has (one at least)
+        int bars = Math.Max(1, Math.Min(4, d.Drives.Count));
+        float bx0 = x0 + w - bars * 52 + 2, top = y0 + 50, bot = Math.Min(y0 + h - 20, gy);
+        for (int k = 0; k < bars; k++)
         {
             var dr = k < d.Drives.Count ? d.Drives[k] : null;
             float bx = bx0 + k * 52;

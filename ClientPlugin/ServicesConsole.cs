@@ -32,14 +32,14 @@ internal static partial class Services
         public string Ship = "";
         /// <summary>Per vent: 1 sealed and holding air, 2 thin air, 3 leaking or can't seal, 0 off.</summary>
         public readonly List<int> Vents = new List<int>();
-        /// <summary>Per door: 1 closed, 2 moving, 3 open, 0 off.</summary>
+        /// <summary>Per door (airlocks are counted apart): 1 closed, 2 moving, 3 open, 0 off.</summary>
         public readonly List<int> Doors = new List<int>();
         /// <summary>The second gas after oxygen: WATER / H2O, or HYDROGEN / H2 on a ship with hydrogen tanks and no water.</summary>
         public string Gas2 = "WATER", Gas2Short = "H2O";
         public float O2 = float.NaN, Water = float.NaN, Pwr = float.NaN, Air = float.NaN, Ice = float.NaN, Cargo = float.NaN;
         /// <summary>Trends for O2, water, battery, room air, ice, cargo: 1 rising, -1 falling, 0 steady.</summary>
         public readonly int[] Trend = new int[6];
-        public int Gens, GensOn, VentCount, VentsSealed, Grav, GravOn, Med, MedOn, DoorCount, DoorsClosed, Docks, DocksLocked, Lights, LightsOn;
+        public int Gens, GensOn, VentCount, VentsSealed, Grav, GravOn, Med, MedOn, DoorCount, DoorsClosed, AirlockCount, AirlocksClosed, Docks, DocksLocked, Lights, LightsOn;
         public readonly List<Svc> List = new List<Svc>();
         public readonly List<Tank> Tanks = new List<Tank>();
         public int Leaks;
@@ -47,6 +47,8 @@ internal static partial class Services
         public readonly List<(string Name, float Air, int State)> Rooms = new List<(string, float, int)>();
         /// <summary>The doors by name, state as for Doors.</summary>
         public readonly List<(string Name, int State)> DoorList = new List<(string, int)>();
+        /// <summary>The airlocks (SDX2's airlock blocks) by name, state as for Doors.</summary>
+        public readonly List<(string Name, int State)> AirlockList = new List<(string, int)>();
         /// <summary>Every block that needs attention, worst first: state 2 caution, 3 bad.</summary>
         public readonly List<(string Name, string Problem, float V, int State)> Needs = new List<(string, string, float, int)>();
         public int TankCount;
@@ -133,8 +135,9 @@ internal static partial class Services
         for (int i = 0; i < 9; i++)
         {
             float y = 72 + i * 21;
-            Pill(p, 92, y, i < d.Vents.Count ? d.Vents[i] : -1, blink);
-            Pill(p, 140, y, i < d.Doors.Count ? d.Doors[i] : -1, blink);
+            // a pill per vent and door the ship has, no empty ones under them
+            if (i < d.Vents.Count) Pill(p, 92, y, d.Vents[i], blink);
+            if (i < d.Doors.Count) Pill(p, 140, y, d.Doors[i], blink);
         }
         if (d.Vents.Count > 9) T(p, "+" + (d.Vents.Count - 9), 92, 268, 6, TxtD, Align.Center);
         if (d.Doors.Count > 9) T(p, "+" + (d.Doors.Count - 9), 140, 268, 6, TxtD, Align.Center);
@@ -292,12 +295,12 @@ internal static partial class Services
         }
         if (d.Tanks.Count > n) T(p, "+" + (d.Tanks.Count - n) + " MORE", x1 - 8, 438, 6, TxtD, Align.Right);
         // the boxes and dots along the bottom of the left part
-        var bxs = new[] { "V" + d.VentCount, "D" + d.DoorCount, "T" + d.TankCount, "G" + d.Gens, "L" + d.Lights, "M" + d.Med };
-        for (int i = 0; i < 6; i++)
+        var bxs = new[] { "V" + d.VentCount, "D" + d.DoorCount, "A" + d.AirlockCount, "T" + d.TankCount, "G" + d.Gens, "L" + d.Lights, "M" + d.Med };
+        for (int i = 0; i < bxs.Length; i++)
         {
-            float bx = 440 + i * 62;
-            p.Box(bx, 456, bx + 52, 476, 1.5f, Yel);
-            T(p, bxs[i], bx + 26, 466, 6, Txt, Align.Center);
+            float bx = 440 + i * 54;
+            p.Box(bx, 456, bx + 46, 476, 1.5f, Yel);
+            T(p, bxs[i], bx + 23, 466, 6, Txt, Align.Center);
         }
         p.Dot(830, 466, 9, d.Leaks > 0 ? Red : Yel);
         Tri(p, 854, 466, 14, 14, MathHelper.PiOver2, Wh);

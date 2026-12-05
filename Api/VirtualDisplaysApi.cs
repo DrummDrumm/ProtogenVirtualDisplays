@@ -48,6 +48,7 @@ namespace ProtogenVirtualDisplays.Api
         private Action<string, Func<IMyCubeGrid, float, List<Vector3I>, Dictionary<string, object>>> setShipPictures;
         private Func<Sandbox.ModAPI.IMyCameraBlock, MatrixD> cameraView;
         private Action<string, Func<Vector4, bool>> setTargetOverlay;
+        private Action<string, Func<IMyCubeBlock, string, int, double, bool>> setAppWheel;
         private string targetName;
         private string overlayName, picturesName;
         private readonly List<string> added = new List<string>();
@@ -98,6 +99,7 @@ namespace ProtogenVirtualDisplays.Api
             Get(table, "SetTargetOverlay", out setTargetOverlay);
             Get(table, "CameraView", out cameraView);
             Get(table, "SetShipPictures", out setShipPictures);
+            Get(table, "SetAppWheel", out setAppWheel);
             IsReady = true;
             // every time: Virtual Displays forgets its app providers when a world unloads
             if (onReady != null) onReady();
@@ -197,6 +199,18 @@ namespace ProtogenVirtualDisplays.Api
             if (setShipPictures == null || string.IsNullOrEmpty(name)) return false;
             setShipPictures(name, pictures);
             picturesName = pictures == null ? null : name;
+            return true;
+        }
+
+        /// <summary>
+        /// The mouse wheel over your apps: wheel(seat, key, slot, notches) is called when the player turns the wheel with the
+        /// cursor on a virtual screen showing one of your keys (notches: up +, one per click, may be fractional). Return true
+        /// when you used it. null takes yours away. False when this Virtual Displays is too old to have it.
+        /// </summary>
+        public bool SetAppWheel(string name, Func<IMyCubeBlock, string, int, double, bool> wheel)
+        {
+            if (setAppWheel == null || string.IsNullOrEmpty(name)) return false;
+            setAppWheel(name, wheel);
             return true;
         }
     }

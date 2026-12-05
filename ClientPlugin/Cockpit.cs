@@ -14,9 +14,9 @@ namespace ProtogenVirtualDisplays;
 internal static partial class Cockpit
 {
     /// <summary>The ship's functions the lamps and keys stand for.</summary>
-    internal enum Fn { Drives, Rcs, Gyros, Damp, Reactors, Batteries, Solar, O2Gen, Vents, Tanks, Antennas, Beacons, Laser, Connectors, Gear, Lights, Doors, Weapons, Sensors, Cargo, Count }
+    internal enum Fn { Drives, Rcs, Gyros, Damp, Reactors, Batteries, Solar, O2Gen, Vents, Tanks, Antennas, Beacons, Laser, Connectors, Gear, Lights, Doors, Weapons, Sensors, Cargo, Airlocks, Count }
 
-    private static readonly string[] Short = { "DRIVE", "RCS", "GYRO", "DAMP", "REACT", "BATT", "SOLAR", "O2 GEN", "VENT", "TANK", "ANT", "BCN", "LASER", "CONN", "GEAR", "LIGHT", "DOOR", "WPN", "SENS", "CARGO" };
+    private static readonly string[] Short = { "DRIVE", "RCS", "GYRO", "DAMP", "REACT", "BATT", "SOLAR", "O2 GEN", "VENT", "TANK", "ANT", "BCN", "LASER", "CONN", "GEAR", "LIGHT", "DOOR", "WPN", "SENS", "CARGO", "AIRLK" };
 
     internal struct Lamp { public int Count, On, Bad; }
 
@@ -789,7 +789,7 @@ internal static partial class Cockpit
         p.Line(30, 576, 30, 586, 3, Line); p.Line(30, 586, 474, 586, 3, Line); p.Line(474, 576, 474, 586, 3, Line);
 
         // sixteen notched keys; a damaged function turns its key red
-        Fn[] grid = { Fn.Drives, Fn.Rcs, Fn.Gyros, Fn.Damp, Fn.Reactors, Fn.Batteries, Fn.Solar, Fn.Tanks, Fn.O2Gen, Fn.Vents, Fn.Doors, Fn.Cargo, Fn.Antennas, Fn.Sensors, Fn.Weapons, Fn.Connectors };
+        Fn[] grid = { Fn.Drives, Fn.Rcs, Fn.Gyros, Fn.Damp, Fn.Reactors, Fn.Batteries, Fn.Solar, Fn.Tanks, Fn.O2Gen, Fn.Vents, Fn.Doors, Fn.Cargo, Fn.Antennas, Fn.Airlocks, Fn.Weapons, Fn.Connectors };
         for (int i = 0; i < 16; i++)
         {
             float x = 492 + (i % 4) * 97, y = 282 + (i / 4) * 66;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using VRageMath;
 using static ProtogenVirtualDisplays.ReactorApp;
 using Pen = ProtogenVirtualDisplays.DriveStatus.Pen;
@@ -70,18 +71,22 @@ internal static partial class Services
         // the doors
         x0 = 490; x1 = 772;
         p.Box(x0, 62, x1, 566, 1.5f, Yel);
-        T(p, "DOORS  " + d.DoorsClosed + "/" + d.DoorCount + " CLOSED", x0 + 14, 80, 8, Yel);
-        int nd = Math.Min(15, d.DoorList.Count);
-        if (nd == 0) T(p, d.DoorCount == 0 ? "NO DOORS" : "ALL CLOSED", (x0 + x1) / 2, 300, 9, d.DoorCount == 0 ? TxtD : Lime, Align.Center);
+        // doors and airlocks counted apart; the open ones listed, doors first
+        T(p, "DOORS " + d.DoorsClosed + "/" + d.DoorCount + (d.AirlockCount > 0 ? "  AIRLOCKS " + d.AirlocksClosed + "/" + d.AirlockCount : "") + " CLOSED", x0 + 14, 80, 8, Yel);
+        var open = new List<(string Name, int State)>(d.DoorList);
+        open.AddRange(d.AirlockList);
+        int nd = Math.Min(15, open.Count);
+        bool none = d.DoorCount + d.AirlockCount == 0;
+        if (nd == 0) T(p, none ? "NO DOORS" : "ALL CLOSED", (x0 + x1) / 2, 300, 9, none ? TxtD : Lime, Align.Center);
         for (int i = 0; i < nd; i++)
         {
-            var r = d.DoorList[i]; float y = 110 + i * 30;
+            var r = open[i]; float y = 110 + i * 30;
             Pill(p, x0 + 32, y, r.State, blink && r.State == 3);
             T(p, Clip(r.Name.ToUpperInvariant(), 18), x0 + 58, y, 7, Txt);
             var c = r.State == 3 ? Red : r.State == 2 ? Amb : r.State == 1 ? Lime : TxtD;
             T(p, StateText(r.State, true), x1 - 12, y, 6.5f, c, Align.Right);
         }
-        if (d.DoorList.Count > nd) T(p, "+" + (d.DoorList.Count - nd) + " MORE", x1 - 12, 556, 6, TxtD, Align.Right);
+        if (open.Count > nd) T(p, "+" + (open.Count - nd) + " MORE", x1 - 12, 556, 6, TxtD, Align.Right);
         if (d.Leaks > 0 && blink) T(p, "AIR LEAK " + d.Leaks, 400, 33, 9, Red, Align.Center);
     }
 

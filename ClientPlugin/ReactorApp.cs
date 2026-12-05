@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using HarmonyLib;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.EntityComponents;
 using Sandbox.Game.GameSystems.TextSurfaceScripts;
@@ -23,7 +24,7 @@ namespace ProtogenVirtualDisplays;
 /// output, ship load, battery charge) with red readouts and warning lamps, beside the containment ring: its band lights
 /// with the reactors' output, the bracket arcs either side show fuel (left) and battery (right), a lamp on top for each
 /// reactor, and the core's dots for the fuel aboard, flickering faster the harder the reactors run. Drawn on a virtual
-/// screen ("POWER - Reactor") and as an LCD script ("Protogen POWER - Reactor") for the grid the screen is on.
+/// screen ("POWER - Reactor") and as an LCD script ("PG PWR Reactor") for the grid the screen is on.
 /// </summary>
 internal static class ReactorApp
 {
@@ -517,7 +518,7 @@ internal static class ReactorApp
 }
 
 /// <summary>
-/// Adds "Protogen POWER - Reactor", "Protogen POWER - Reactor hologram" and the other screens to every LCD's script list (LCD panels, cockpit and PB screens). It shows the grid the screen
+/// Adds "PG PWR Reactor", "PG PWR Reactor holo" and the other screens to every LCD's script list (LCD panels, cockpit and PB screens). It shows the grid the screen
 /// is on, only to a player who can use that screen, and runs on this PC only. Other players see the screen blank, and the game of a player without the plugin who can use the
 /// screen sets it back to no script for everyone when it comes into their view (MyTextPanelComponent.SelectScriptToDraw):
 /// that is the game's way with any script it doesn't know.
@@ -526,45 +527,47 @@ internal static class ReactorLcd
 {
     public const string Id = "ProtogenVirtualDisplays.Reactor", HoloId = "ProtogenVirtualDisplays.ReactorHolo";
     public const string ConsoleId = "ProtogenVirtualDisplays.ShipConsole", ConsolePowerId = "ProtogenVirtualDisplays.ShipConsolePower", TunnelId = "ProtogenVirtualDisplays.Approach", DrivesId = "ProtogenVirtualDisplays.DriveStatus", WeaponsId = "ProtogenVirtualDisplays.Weapons", RailgunId = "ProtogenVirtualDisplays.Railgun", CommsId = "ProtogenVirtualDisplays.Comms", ReactionId = "ProtogenVirtualDisplays.ReactionMonitor", HullId = "ProtogenVirtualDisplays.HullConsole", PowerGridId = "ProtogenVirtualDisplays.PowerGrid", MasterId = "ProtogenVirtualDisplays.MasterControl", Master2Id = "ProtogenVirtualDisplays.MasterControl2", FireId = "ProtogenVirtualDisplays.FireControl", ScopeId = "ProtogenVirtualDisplays.TargetScope", FeedId = "ProtogenVirtualDisplays.FeedControl", FeedViewId = "ProtogenVirtualDisplays.FeedView", ServicesId = "ProtogenVirtualDisplays.Services", SvcAirId = "ProtogenVirtualDisplays.ServicesAir", SvcListId = "ProtogenVirtualDisplays.ServicesList", SvcTanksId = "ProtogenVirtualDisplays.ServicesTanks", AviFlightId = "ProtogenVirtualDisplays.AviFlight", AviDrivesId = "ProtogenVirtualDisplays.AviDrives", AviSensorsId = "ProtogenVirtualDisplays.AviSensors", AviSystemsId = "ProtogenVirtualDisplays.AviSystems", AviStripId = "ProtogenVirtualDisplays.AviStrip", CkOhlId = "ProtogenVirtualDisplays.CockpitOverheadL", CkOhrId = "ProtogenVirtualDisplays.CockpitOverheadR", CkThrustId = "ProtogenVirtualDisplays.CockpitThrust", CkTelemetryId = "ProtogenVirtualDisplays.CockpitTelemetry", CkDockId = "ProtogenVirtualDisplays.CockpitDocking", CkReticleId = "ProtogenVirtualDisplays.CockpitReticle", CkBoardId = "ProtogenVirtualDisplays.CockpitBoard", CkScannerId = "ProtogenVirtualDisplays.CockpitScanner", CkAllId = "ProtogenVirtualDisplays.Cockpit", CkColumnsId = "ProtogenVirtualDisplays.CockpitColumns";
+    // short enough for the cockpit screens' App list: PG = Protogen, then the group (SHIP, PWR power, DRV drives, WPN weapons,
+    // NAV, AVI avionics, CKPT cockpit, SVC services) and the screen
     private static readonly (string Id, string Name)[] Consoles =
     {
-        (ConsoleId, "Protogen SHIP - Ship console"),
-        (ConsolePowerId, "Protogen SHIP - Ship console (power history)"),
-        (HullId, "Protogen SHIP - Hull console (orange)"),
-        (Id, "Protogen POWER - Reactor"),
-        (HoloId, "Protogen POWER - Reactor hologram"),
-        (PowerGridId, "Protogen POWER - Power distribution"),
-        (MasterId, "Protogen POWER - Master control (cyan)"),
-        (Master2Id, "Protogen POWER - Master control, detailed reactor (cyan)"),
-        (DrivesId, "Protogen DRIVES - Drive status (green)"),
-        (ReactionId, "Protogen DRIVES - Reaction monitor"),
-        (FeedId, "Protogen DRIVES - Feed control (grey)"),
-        (FeedViewId, "Protogen DRIVES - Feed view (red)"),
-        (WeaponsId, "Protogen WEAPONS - Weapon status"),
-        (FireId, "Protogen WEAPONS - Fire control"),
-        (RailgunId, "Protogen WEAPONS - Railgun"),
-        (ScopeId, "Protogen WEAPONS - Target scope"),
-        (TunnelId, "Protogen NAV - Approach tunnel"),
-        (CommsId, "Protogen NAV - Comms"),
-        (AviFlightId, "Protogen AVIONICS - Flight"),
-        (AviDrivesId, "Protogen AVIONICS - Drives"),
-        (AviSensorsId, "Protogen AVIONICS - Sensors"),
-        (AviSystemsId, "Protogen AVIONICS - Systems"),
-        (AviStripId, "Protogen AVIONICS - All four"),
-        (CkOhlId, "Protogen COCKPIT - Overhead left"),
-        (CkOhrId, "Protogen COCKPIT - Overhead right"),
-        (CkThrustId, "Protogen COCKPIT - Thrust control"),
-        (CkTelemetryId, "Protogen COCKPIT - Telemetry"),
-        (CkDockId, "Protogen COCKPIT - Docking box"),
-        (CkReticleId, "Protogen COCKPIT - Reticle"),
-        (CkBoardId, "Protogen COCKPIT - Propulsion board (green)"),
-        (CkScannerId, "Protogen COCKPIT - Scanner station"),
-        (CkColumnsId, "Protogen COCKPIT - Reserve columns"),
-        (CkAllId, "Protogen COCKPIT - Whole console"),
-        (ServicesId, "Protogen SERVICES - Services panel"),
-        (SvcAirId, "Protogen SERVICES - Air and doors"),
-        (SvcListId, "Protogen SERVICES - List"),
-        (SvcTanksId, "Protogen SERVICES - Tanks"),
+        (ConsoleId, "PG SHIP Console"),
+        (ConsolePowerId, "PG SHIP Console+Pwr"),
+        (HullId, "PG SHIP Hull"),
+        (Id, "PG PWR Reactor"),
+        (HoloId, "PG PWR Reactor holo"),
+        (PowerGridId, "PG PWR Distribution"),
+        (MasterId, "PG PWR Master ctrl"),
+        (Master2Id, "PG PWR Master ctrl+Rx"),
+        (DrivesId, "PG DRV Status"),
+        (ReactionId, "PG DRV Reaction mon"),
+        (FeedId, "PG DRV Feed ctrl"),
+        (FeedViewId, "PG DRV Feed view"),
+        (WeaponsId, "PG WPN Status"),
+        (FireId, "PG WPN Fire ctrl"),
+        (RailgunId, "PG WPN Railgun"),
+        (ScopeId, "PG WPN Target scope"),
+        (TunnelId, "PG NAV Approach"),
+        (CommsId, "PG NAV Comms"),
+        (AviFlightId, "PG AVI Flight"),
+        (AviDrivesId, "PG AVI Drives"),
+        (AviSensorsId, "PG AVI Sensors"),
+        (AviSystemsId, "PG AVI Systems"),
+        (AviStripId, "PG AVI All four"),
+        (CkOhlId, "PG CKPT Overhead L"),
+        (CkOhrId, "PG CKPT Overhead R"),
+        (CkThrustId, "PG CKPT Thrust"),
+        (CkTelemetryId, "PG CKPT Telemetry"),
+        (CkDockId, "PG CKPT Docking"),
+        (CkReticleId, "PG CKPT Reticle"),
+        (CkBoardId, "PG CKPT Prop board"),
+        (CkScannerId, "PG CKPT Scanner"),
+        (CkColumnsId, "PG CKPT Reserve cols"),
+        (CkAllId, "PG CKPT Whole console"),
+        (ServicesId, "PG SVC Panel"),
+        (SvcAirId, "PG SVC Air+doors"),
+        (SvcListId, "PG SVC List"),
+        (SvcTanksId, "PG SVC Tanks"),
     };
     private static bool registered;
 
@@ -779,5 +782,39 @@ public class ReactorLcdScript : MyTSSCommon
             sp.Position = new Vector2(x, y);
             Frame.Add(sp);
         }
+    }
+}
+
+/// <summary>
+/// Draws the Protogen screens at 1024 pixels or more on their short side. A screen's texture size comes from its block's
+/// definition, and cockpit screens are often 128 or 256, which blurs small text. The bigger texture is made only while a
+/// Protogen screen is chosen, and the screen goes back to its own size when another script or text is chosen. Only this
+/// PC's copy of the texture changes, so nothing is sent to the server.
+/// </summary>
+[HarmonyPatch(typeof(MyTextPanelComponent), nameof(MyTextPanelComponent.SelectScriptToDraw), typeof(string))]
+internal static class LcdSharpen
+{
+    private const int Floor = 1024;
+    private sealed class Own { public Vector2I Size; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MyTextPanelComponent, Own> own = new();
+    private static readonly AccessTools.FieldRef<MyTextPanelComponent, Vector2I> Size = AccessTools.FieldRefAccess<MyTextPanelComponent, Vector2I>("m_textureSize");
+    private static readonly AccessTools.FieldRef<MyTextPanelComponent, string> Shown = AccessTools.FieldRefAccess<MyTextPanelComponent, string>("m_previousTextureID");
+
+    private static void Prefix(MyTextPanelComponent __instance, string id)
+    {
+        try
+        {
+            var size = own.GetValue(__instance, c => new Own { Size = Size(c) }).Size;
+            int low = Math.Min(size.X, size.Y);
+            if (low > 0 && low < Floor && id != null && id.StartsWith("ProtogenVirtualDisplays.", StringComparison.OrdinalIgnoreCase))
+                size = new Vector2I(size.X * Floor / low, size.Y * Floor / low);
+            if (Size(__instance) == size) return;
+            Size(__instance) = size;
+            __instance.ReleaseTexture(); // made again at the new size on the screen's next update
+            // the release shows a blank texture without telling the screen, which then skips showing its own texture again
+            // because the name hasn't changed: forget the name so the next update shows it
+            Shown(__instance) = null;
+        }
+        catch (Exception e) { Plugin.Log.Throttled("couldn't sharpen an LCD screen: " + e.Message); }
     }
 }

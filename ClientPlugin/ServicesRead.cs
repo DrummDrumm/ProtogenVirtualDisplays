@@ -42,8 +42,8 @@ internal static partial class Services
         bool sample = now - d.HistAt >= 5;
         if (sample) d.HistAt = now;
 
-        d.Vents.Clear(); d.Doors.Clear(); d.DoorList.Clear(); d.Tanks.Clear(); d.Rooms.Clear(); d.List.Clear(); d.Needs.Clear();
-        d.Gens = d.GensOn = d.VentCount = d.VentsSealed = d.Grav = d.GravOn = d.Med = d.MedOn = d.DoorCount = d.DoorsClosed = d.Docks = d.DocksLocked = d.Lights = d.LightsOn = d.Leaks = 0;
+        d.Vents.Clear(); d.Doors.Clear(); d.DoorList.Clear(); d.AirlockList.Clear(); d.Tanks.Clear(); d.Rooms.Clear(); d.List.Clear(); d.Needs.Clear();
+        d.Gens = d.GensOn = d.VentCount = d.VentsSealed = d.Grav = d.GravOn = d.Med = d.MedOn = d.DoorCount = d.DoorsClosed = d.AirlockCount = d.AirlocksClosed = d.Docks = d.DocksLocked = d.Lights = d.LightsOn = d.Leaks = 0;
         double hy = 0, hyCap = 0;
         int hn = 0;
         double o2 = 0, o2Cap = 0, w = 0, wCap = 0, bat = 0, batMax = 0, batIn = 0, batOut = 0, ice = 0, iceMax = 0, cargo = 0, cargoMax = 0, air = 0;
@@ -69,10 +69,18 @@ internal static partial class Services
                 }
                 case IMyDoor door:
                 {
-                    d.DoorCount++;
                     var ds = door.Status;
-                    if (ds == DoorStatus.Closed) d.DoorsClosed++;
                     int dst = !door.IsFunctional ? 0 : ds == DoorStatus.Closed ? 1 : ds == DoorStatus.Open ? 3 : 2;
+                    if (ShipApps.IsAirlock(b))
+                    {
+                        // airlocks are counted apart from doors
+                        d.AirlockCount++;
+                        if (ds == DoorStatus.Closed) d.AirlocksClosed++;
+                        d.AirlockList.Add((door.CustomName ?? "AIRLOCK", dst));
+                        break;
+                    }
+                    d.DoorCount++;
+                    if (ds == DoorStatus.Closed) d.DoorsClosed++;
                     d.Doors.Add(dst);
                     d.DoorList.Add((door.CustomName ?? "DOOR", dst));
                     break;
@@ -150,9 +158,11 @@ internal static partial class Services
         d.Needs.Sort((a, b) => a.State != b.State ? b.State.CompareTo(a.State) : string.CompareOrdinal(a.Name, b.Name));
         d.Rooms.RemoveAll(r => r.State == 1);
         d.DoorList.RemoveAll(r => r.State == 1);
+        d.AirlockList.RemoveAll(r => r.State == 1);
         d.TankCount = o2n + (useH ? hn : wn);
         d.Tanks.Sort((a, b) => a.Code[0] != b.Code[0] ? b.Code[0].CompareTo(a.Code[0]) : string.CompareOrdinal(a.Name, b.Name));
         d.DoorList.Sort((a, b) => a.State != b.State ? b.State.CompareTo(a.State) : string.CompareOrdinal(a.Name, b.Name));
+        d.AirlockList.Sort((a, b) => a.State != b.State ? b.State.CompareTo(a.State) : string.CompareOrdinal(a.Name, b.Name));
         d.Rooms.Sort((a, b) => a.State != b.State ? b.State.CompareTo(a.State) : string.CompareOrdinal(a.Name, b.Name));
 
         // the trends: against the reading 3 s ago (the battery by its flow)
