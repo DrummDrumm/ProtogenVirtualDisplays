@@ -389,7 +389,8 @@ internal static class SpriteRedirect
     /// <summary>Each panel material's last picture, by material name (a screen, shape and picture height).</summary>
     private static readonly Dictionary<string, Kept> kept = new Dictionary<string, Kept>();
     private static readonly List<string> stale = new List<string>();
-    private static int nextSweep;
+    // from the current tick, not 0: TickCount is negative after about 25 days of uptime, and now - 0 would never pass
+    private static int nextSweep = Environment.TickCount;
 
     /// <summary>How long a panel picture nobody draws is kept (ms): a screen resized, reshaped or switched off lets it go.</summary>
     private const int KeepFor = 5000;
@@ -398,16 +399,16 @@ internal static class SpriteRedirect
     /// Render thread, once a frame: gives back the pictures of panel materials not drawn for a while (each screen uses one
     /// at a time, but a new size or shape is a new material). One in use was stamped under the same lock, so it stays.
     /// </summary>
-    public static void Sweep(bool all = false)
+    public static void Sweep()
     {
         int now = Environment.TickCount;
-        if (!all && now - nextSweep < 0) return;
+        if (now - nextSweep < 0) return;
         nextSweep = now + 1000;
         lock (kept)
         {
             if (kept.Count == 0) return;
             stale.Clear();
-            foreach (var e in kept) if (all || now - e.Value.Used > KeepFor) stale.Add(e.Key);
+            foreach (var e in kept) if (now - e.Value.Used > KeepFor) stale.Add(e.Key);
             foreach (var name in stale)
             {
                 var t = kept[name].Tex;
