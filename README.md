@@ -301,6 +301,18 @@ vd.Unload();                                          // in UnloadData; also rem
   width / height and block cells (Min, Max pairs) and returns null or a dictionary: `Hud` (texture path), `Sprite`
   (LCD sprite id), `Aspect`, `Stamp`, `Content` (the box round the drawn ship), `Boxes` (where each cell pair falls),
   `Marks` with `MarkStates`, and `Callouts`; places are fractions of the picture. The screens tint the white line art.
+- `SetAppWheel(name, wheel)`: the mouse wheel over your apps. With the mouse cursor up (hold the cursor key, Ctrl+Alt
+  by default) and over a virtual screen showing one of your apps, `wheel(seat, key, slot, notches)` is called: `notches`
+  is up +, one per click, may be fractional, at most 4 a frame. Return true when you used it (the screen redraws).
+  `null` takes yours away. Returns false on a Virtual Displays too old to have it.
+- `SetAppClick(name, click)`: clicks on your apps. With the mouse cursor up, a new left or right press on a virtual
+  screen showing one of your apps calls `click(seat, key, slot, point, button)`: `point` is where on the screen, as
+  fractions of its width and height from its top left (0 to 1), and `button` is 0 left, 1 right. Return true when you
+  used it (the screen redraws). `null` takes yours away. Returns false on a Virtual Displays too old to have it.
+
+Wheel and click handlers are asked in turn until one returns true, whichever plugin's app is under the cursor, so
+return false for keys that aren't yours. Clicks on the ship apps and camera screens, and the wheel on camera screens,
+stay theirs.
 
 ## Building
 

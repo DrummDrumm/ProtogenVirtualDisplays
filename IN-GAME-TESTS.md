@@ -251,3 +251,10 @@ The log line for camera feeds is now *Virtual screen camera feeds ready.*
 - [ ] Each camera keeps its own zoom as you cycle. A single-camera screen zooms too.
 - [ ] At the widest and closest zoom, the first notch back answers at once.
 - [ ] The camera block's own view is unchanged, and the wheel doesn't change the toolbar while the cursor is up.
+
+## Other plugins' apps: wheel and clicks (added 2026-12-06)
+
+- [ ] With the SDX2 System Map on a virtual screen (*MAP - System map*), hold Ctrl+Alt over it: the wheel zooms the map, and the ship doesn't turn or change toolbar.
+- [ ] A plugin that calls `SetAppClick` (the System Map does): left and right clicks on its app reach it, the screen redraws when it answers, and the ship's controls don't take the click.
+- [ ] Clicks on ship apps (keys, DETAILS) and camera screens (next / previous camera, hotbar) work as before, with the map loaded.
+- [ ] Unload a world and load another: the wheel and clicks still reach the map's apps (the game log says *takes the mouse wheel* and *takes clicks* once per load).
