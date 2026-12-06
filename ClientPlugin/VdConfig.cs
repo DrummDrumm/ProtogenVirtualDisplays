@@ -29,6 +29,8 @@ internal sealed class VdSettings
     public bool Upright = true;
     /// <summary>Hide the virtual screens with the game's HUD (Tab).</summary>
     public bool HideWithGameHud;
+    /// <summary>The Comms screen also shows chat that a chat filter plugin hid from the game's chat. Off by default.</summary>
+    public bool ShowFilteredChat;
 
     public VdSettings Copy() => (VdSettings)MemberwiseClone();
 }
@@ -126,6 +128,7 @@ internal static class VdConfig
             W(sb, "DockFeed", s.DockFeed ? "true" : "false");
             W(sb, "Upright", s.Upright ? "true" : "false");
             W(sb, "HideWithGameHud", s.HideWithGameHud ? "true" : "false");
+            W(sb, "ShowFilteredChat", s.ShowFilteredChat ? "true" : "false");
             Directory.CreateDirectory(Folder);
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, sb.ToString());
@@ -162,6 +165,7 @@ internal static class VdConfig
                 case "dockfeed": s.DockFeed = B(v, s.DockFeed); break;
                 case "upright": s.Upright = B(v, s.Upright); break;
                 case "hidewithgamehud": s.HideWithGameHud = B(v, s.HideWithGameHud); break;
+                case "showfilteredchat": s.ShowFilteredChat = B(v, s.ShowFilteredChat); break;
                 default: continue;
             }
             n++;

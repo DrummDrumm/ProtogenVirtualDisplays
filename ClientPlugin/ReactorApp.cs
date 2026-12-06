@@ -788,13 +788,17 @@ public class ReactorLcdScript : MyTSSCommon
 /// <summary>
 /// Draws the Protogen screens at 1024 pixels or more on their short side. A screen's texture size comes from its block's
 /// definition, and cockpit screens are often 128 or 256, which blurs small text. The bigger texture is made only while a
-/// Protogen screen is chosen, and the screen goes back to its own size when another script or text is chosen. Only this
-/// PC's copy of the texture changes, so nothing is sent to the server.
+/// Protogen screen is chosen, and the screen goes back to its own size when another script is chosen (choosing text or
+/// None doesn't select a script, so it keeps the bigger texture until a script is picked or the block is reloaded). The
+/// texture grows at most 4 times and to at most 2048 pixels on its long side. Only this PC's copy of the texture changes,
+/// so nothing is sent to the server.
 /// </summary>
 [HarmonyPatch(typeof(MyTextPanelComponent), nameof(MyTextPanelComponent.SelectScriptToDraw), typeof(string))]
 internal static class LcdSharpen
 {
     private const int Floor = 1024;
+    private const int MaxScale = 4;
+    private const int MaxSide = 2048;
     private sealed class Own { public Vector2I Size; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MyTextPanelComponent, Own> own = new();
     private static readonly AccessTools.FieldRef<MyTextPanelComponent, Vector2I> Size = AccessTools.FieldRefAccess<MyTextPanelComponent, Vector2I>("m_textureSize");
@@ -805,9 +809,13 @@ internal static class LcdSharpen
         try
         {
             var size = own.GetValue(__instance, c => new Own { Size = Size(c) }).Size;
-            int low = Math.Min(size.X, size.Y);
+            int low = Math.Min(size.X, size.Y), high = Math.Max(size.X, size.Y);
             if (low > 0 && low < Floor && id != null && id.StartsWith("ProtogenVirtualDisplays.", StringComparison.OrdinalIgnoreCase))
-                size = new Vector2I(size.X * Floor / low, size.Y * Floor / low);
+            {
+                // grow to the floor on the short side, but no more than 4 times and no more than 2048 on the long side
+                double f = Math.Min(Math.Min((double)Floor / low, MaxScale), (double)MaxSide / high);
+                if (f > 1) size = new Vector2I((int)(size.X * f), (int)(size.Y * f));
+            }
             if (Size(__instance) == size) return;
             Size(__instance) = size;
             __instance.ReleaseTexture(); // made again at the new size on the screen's next update

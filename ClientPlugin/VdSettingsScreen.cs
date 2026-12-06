@@ -160,6 +160,8 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         CursorKeyRow();
         Check("Hide with the game's HUD", "The screens go when you hide the HUD (Tab) or use the minimal HUD (/vd hidehud).",
             s.HideWithGameHud, v => Set(x => x.HideWithGameHud = v));
+        Check("Show filtered chat on screens", "The Comms screen also shows chat that a chat filter plugin hid from the game's chat (/vd chat).",
+            s.ShowFilteredChat, v => Set(x => x.ShowFilteredChat = v));
 
         Section("CAMERA FEEDS");
         Slider("Pictures a second", s.CamFps, 1, 60, v => Set(x => x.CamFps = (int)Math.Round(v)),

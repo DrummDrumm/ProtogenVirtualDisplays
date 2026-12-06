@@ -70,6 +70,7 @@ internal static class VdApi
         try { MyAPIGateway.Utilities.UnregisterMessageHandler(Channel, OnMessage); } catch { }
         loaded = false;
         Providers.Clear();
+        wheels.Clear();
         CameraOverlay = null; CameraOverlayName = null;
         TargetOverlay = null; TargetOverlayName = null;
         ShipPictures = null; ShipPicturesName = null;

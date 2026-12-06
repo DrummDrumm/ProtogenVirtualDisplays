@@ -658,10 +658,13 @@ internal static class CommsConsole
 /// chat handler, and that handler is also what puts it in the game's chat history, so the history never has it. This listens
 /// to the same multiplayer events itself, keeps the messages the game would have kept (the same channel rules as
 /// MyHudChat), and hands the history whichever of them it doesn't already have. Client-side only, and only messages this
-/// PC already received.
+/// PC already received. Off unless the player turns it on (Virtual Displays setting "Show filtered chat on screens"), so a
+/// chat filter keeps working the way its user expects.
 /// </summary>
 internal static class ChatLog
 {
+    /// <summary>Set by Virtual Displays from its settings; stays false where nothing sets it.</summary>
+    public static bool Enabled { get; set; }
     private const int Keep = 100;
     private static readonly List<MyUnifiedChatItem> log = new List<MyUnifiedChatItem>();
     private static Sandbox.Engine.Multiplayer.MyMultiplayerBase attached;
@@ -681,6 +684,18 @@ internal static class ChatLog
         if (mp == null) return;
         try { mp.ChatMessageReceived += OnChat; mp.ScriptedChatMessageReceived += OnScripted; }
         catch (Exception e) { attached = null; Plugin.Log.Throttled("comms: can't listen to chat: " + e.Message); }
+    }
+
+    /// <summary>Stops listening and forgets the log (when turned off, and when the session unloads).</summary>
+    public static void Detach()
+    {
+        try
+        {
+            if (attached != null) { attached.ChatMessageReceived -= OnChat; attached.ScriptedChatMessageReceived -= OnScripted; }
+        }
+        catch { }
+        attached = null;
+        lock (log) log.Clear();
     }
 
     private static void Add(MyUnifiedChatItem item)
@@ -744,6 +759,7 @@ internal static class ChatLog
     /// </summary>
     public static void AddMissing(List<MyUnifiedChatItem> history)
     {
+        if (!Enabled) { if (attached != null) Detach(); return; }
         Attach();
         lock (log)
         {

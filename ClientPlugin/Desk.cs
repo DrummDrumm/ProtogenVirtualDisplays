@@ -422,11 +422,6 @@ internal static class Desk
     }
 
     /// <summary>
-    /// A screen as a flat panel fixed in the cockpit: its sprites (this plugin's and the app plugin's, moved there by
-    /// SpriteRedirect) are drawn into its render target, and the panel is a billboard with that material, so it stays put
-    /// and is seen at an angle as you look round.
-    /// </summary>
-    /// <summary>
     /// Where each screen hangs: (centre, facing direction, width, height in metres). A screen alone is flat, faces your eyes from
     /// where it hangs, is upright to the seat and as wide as its angle on the grid. Screens that share an edge on the grid (with
     /// an app on them) are one group, laid on one flat plane that faces your eyes from the group's middle, so they keep one angle
@@ -481,6 +476,11 @@ internal static class Desk
         return side || stack;
     }
 
+    /// <summary>
+    /// A screen as a flat panel fixed in the cockpit: its sprites (this plugin's and the app plugin's, moved there by
+    /// SpriteRedirect) are drawn into its render target, and the panel is a billboard with that material, so it stays put
+    /// and is seen at an angle as you look round.
+    /// </summary>
     private static void DrawPanel(Slot sl, MyCockpit seat, string app, int i, ScreenPlace pl, Vector3D centre, Vector3D dir, Vector3D seatUp, double wm, double hm, float pxH, int opacity)
     {
         // how sharp: the height it shows at, in the materials' steps, held through small changes (each change redraws it)
@@ -1170,8 +1170,8 @@ internal static class Desk
         var s = VdConfig.Current;
         return "Virtual screens: " + (Open ? "on" : "off") + " for this seat. Key " + KeyName() + ", " + s.Distance.ToString("0.00") + " m away (sizes and places: the settings window's Layout tab), camera feeds " + s.CamFps + "/s up to " + s.CamRes + " px, live picture in the Docking Assist " + (s.DockFeed ? "on" : "off") +
                ", camera pictures turned to the seat " + (s.Upright ? "yes" : "no") +
-               ", hidden with the game HUD " + (s.HideWithGameHud ? "yes" : "no") + "." +
+               ", hidden with the game HUD " + (s.HideWithGameHud ? "yes" : "no") + ", filtered chat on the Comms screen " + (s.ShowFilteredChat ? "yes" : "no") + "." +
                (VdApi.Providers.Count > 0 ? " Apps from " + string.Join(", ", VdApi.Providers.Select(p => p.Name)) + "." : "") +
-               " /vd [on | off | key <key> | distance <m> | camfps <n> | camres <px> | dockfeed on|off | upright on|off | hidehud on|off | reload]";
+               " /vd [on | off | key <key> | distance <m> | camfps <n> | camres <px> | dockfeed on|off | upright on|off | hidehud on|off | chat on|off | reload]";
     }
 }

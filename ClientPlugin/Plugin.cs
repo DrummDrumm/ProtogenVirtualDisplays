@@ -35,6 +35,7 @@ public class Plugin : IPlugin
         {
             VdSettingsScreen.CheckHotkey();
             if (MySession.Static == null) return;
+            ChatLog.Enabled = VdConfig.Current.ShowFilteredChat;
             ReactorLcd.Update();
             Desk.Update();
             VdCursor.Update();

@@ -28,6 +28,7 @@ public class VdSession : MySessionComponentBase
         TargetViewLink.Place(null);
         DockingLink.Unload();
         VdApi.Unload();
+        ChatLog.Detach();
     }
 
     private static void OnMessage(string text, ref bool sendToOthers)
@@ -46,7 +47,7 @@ public class VdSession : MySessionComponentBase
 
     /// <summary>
     /// /vd [on | off | key &lt;key&gt; | distance &lt;m&gt; | camfps &lt;n&gt; | camres &lt;px&gt; | dockfeed on|off |
-    /// hidehud on|off | reload]; "" toggles this seat's screens. Also the API's Command.
+    /// hidehud on|off | chat on|off | reload]; "" toggles this seat's screens. Also the API's Command.
     /// </summary>
     public static string Command(string args)
     {
@@ -70,6 +71,7 @@ public class VdSession : MySessionComponentBase
             case "dockfeed" when b == "on" || b == "off": VdConfig.Change(s => s.DockFeed = b == "on"); return Desk.Describe();
             case "upright" when b == "on" || b == "off": VdConfig.Change(s => s.Upright = b == "on"); return Desk.Describe();
             case "hidehud" when b == "on" || b == "off": VdConfig.Change(s => s.HideWithGameHud = b == "on"); return Desk.Describe();
+            case "chat" when b == "on" || b == "off": VdConfig.Change(s => s.ShowFilteredChat = b == "on"); return Desk.Describe();
             case "reload": VdConfig.Load(); return "Settings reread from " + VdConfig.FilePath + ". " + Desk.Describe();
             default: return Desk.Describe();
         }

@@ -94,7 +94,7 @@ internal static class VdHelp
         ("KEYS AND COMMANDS",
             "Ctrl+Alt+V: this window.   Ctrl+Shift+D (or your key): screens on / off in this seat.   Alt: free look.\n" +
             "/vd   /vd on | off   /vd key <key> | none   /vd distance <m>\n" +
-            "/vd camfps <n>   /vd camres <px>   /vd dockfeed on | off   /vd hidehud on | off   /vd reload"),
+            "/vd camfps <n>   /vd camres <px>   /vd dockfeed on | off   /vd hidehud on | off   /vd chat on | off   /vd reload"),
 
         ("IF SOMETHING'S WRONG",
             "- Nothing shows: you're in third person, the seat is a cryo pod, or the screens are off for this seat (the key, or On in this seat on the Screens tab).\n" +
