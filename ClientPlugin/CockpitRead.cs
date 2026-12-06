@@ -99,7 +99,7 @@ internal static partial class Cockpit
 
         var m = fwd?.WorldMatrix ?? grid.WorldMatrix;
         var phys = grid.Physics;
-        var v = (Vector3D)(phys?.LinearVelocity ?? Vector3.Zero);
+        var v = TrueVelocity.Of(grid);
         var a = (Vector3D)(phys?.LinearAcceleration ?? Vector3.Zero);
         var w3 = (Vector3D)(phys?.AngularVelocity ?? Vector3.Zero);
         d.Speed = (float)v.Length(); d.Accel = (float)a.Length();

@@ -43,11 +43,10 @@ internal static partial class Avionics
         var sc = seat as IMyShipController;
         d.Seat = sc != null;
         var m = seat?.WorldMatrix ?? grid.WorldMatrix;
-        Vector3D vel = grid.Physics?.LinearVelocity ?? Vector3D.Zero, g = Vector3D.Zero;
+        Vector3D vel = TrueVelocity.Of(grid), g = Vector3D.Zero;
         d.Alt = d.Sea = d.VSpeed = double.NaN;
         if (sc != null)
         {
-            vel = sc.GetShipVelocities().LinearVelocity;
             g = sc.GetNaturalGravity();
             d.Damp = sc.DampenersOverride;
             d.Mass = sc.CalculateShipMass().PhysicalMass;
@@ -176,5 +175,51 @@ internal static partial class Avionics
             if (any == null && sc.CanControlShip) any = b;
         }
         return used ?? any;
+    }
+}
+
+/// <summary>
+/// A ship's true velocity. On SDX2 the Flip and Burn mod (workshop 2832248541) holds a grid's physics velocity at the world
+/// speed limit and keeps the real, faster velocity itself, so the physics reads 1000 m/s at 47 km/s. Its public mod API
+/// (mod-message channel 9806650: send "init", the reply is a Dictionary&lt;string, Delegate&gt; with "GetVelocity") gives
+/// the real one; elsewhere, or until it answers, the physics velocity. Read only, client side.
+/// </summary>
+internal static class TrueVelocity
+{
+    private const long Channel = 9806650;
+    private static object session;
+    private static VRage.Game.ModAPI.IMyUtilities utilities;
+    private static Func<VRage.Game.ModAPI.IMyCubeGrid, Vector3D> getVelocity;
+
+    public static Vector3D Of(VRage.Game.ModAPI.IMyCubeGrid grid)
+    {
+        if (grid == null) return Vector3D.Zero;
+        Hook();
+        try { if (getVelocity != null) return getVelocity(grid); } catch { }
+        return grid.Physics?.LinearVelocity ?? Vector3D.Zero;
+    }
+
+    /// <summary>Asks Flip and Burn for its API once per world (a new world drops the old one's).</summary>
+    private static void Hook()
+    {
+        var s = Sandbox.Game.World.MySession.Static;
+        if (s == session) return;
+        try { utilities?.UnregisterMessageHandler(Channel, OnMessage); } catch { }
+        session = s; utilities = null; getVelocity = null;
+        var u = Sandbox.ModAPI.MyAPIGateway.Utilities;
+        if (s == null || u == null) return;
+        try
+        {
+            u.RegisterMessageHandler(Channel, OnMessage);
+            utilities = u;
+            u.SendModMessage(Channel, "init");
+        }
+        catch { }
+    }
+
+    private static void OnMessage(object obj)
+    {
+        if (getVelocity == null && obj is Dictionary<string, Delegate> d && d.TryGetValue("GetVelocity", out var v))
+            getVelocity = v as Func<VRage.Game.ModAPI.IMyCubeGrid, Vector3D>;
     }
 }

@@ -502,7 +502,7 @@ internal static class ShipConsole
         var ch = new RectangleF(b.X + tp * 0.4f, b.Y + tp * 0.3f, b.Width - tp * 0.4f, bottom - b.Y - tp * 0.3f);
         for (int i = 0; i < 12; i++) p.Dot(b.X, ch.Y + i * ch.Height / 11, lw * 1.2f, RedLine);
 
-        var v = (Vector3D)(fwd?.CubeGrid?.Physics?.LinearVelocity ?? Vector3.Zero);
+        var v = TrueVelocity.Of(fwd?.CubeGrid);
         double speed = v.Length();
         if (speed < 0.5) { p.Text("STATIONARY", ch.Center.X, ch.Center.Y - tp, tp * 1.6f, Cream, Align.Center, true); return; }
         var m = fwd?.WorldMatrix ?? MatrixD.Identity;
@@ -608,7 +608,7 @@ internal static class ShipConsole
         p.Rect(sx, sy, sw, sh, Deep);
         float cx = sx + sw / 2, cy = sy + sh / 2;
 
-        var v = (Vector3D)(fwd?.CubeGrid?.Physics?.LinearVelocity ?? Vector3.Zero);
+        var v = TrueVelocity.Of(fwd?.CubeGrid);
         double speed = v.Length();
         var m = fwd?.WorldMatrix ?? MatrixD.Identity;
         float ox = 0, oy = 0;

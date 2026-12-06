@@ -60,6 +60,8 @@ internal static class Desk
         /// <summary>The ready-made layout last picked (the terminal's Sides / Centre switch).</summary>
         public bool Centred;
         public List<string> Apps = new List<string>();
+        /// <summary>The seat as the ship's name, its place on the grid and its block type (see <see cref="Tag"/>); "" for none.</summary>
+        public string Tag = "";
 
         /// <summary>n screens: the last ones go, or new ones are put wherever there's room.</summary>
         public void SetCount(int n)
@@ -759,14 +761,64 @@ internal static class Desk
     public static SeatDesk DeskFor(IMyEntity seat)
     {
         var map = Parse(VdConfig.Current.Seats);
-        if (seat == null || !map.TryGetValue(seat.EntityId, out var d)) d = DefaultDesk();
+        if (seat == null || !Find(map, seat, out long key, out var d)) d = DefaultDesk();
+        else
+        {
+            // found under the seat's old ID (the ship came back from a hangar or a paste), or the ship was renamed: keep
+            // the settings under its new ID and name from now on
+            string tag = Tag(seat);
+            if (key != seat.EntityId || (tag != null && d.Tag != tag))
+            {
+                long id = seat.EntityId;
+                VdConfig.Change(s =>
+                {
+                    var m = Parse(s.Seats);
+                    if (!m.TryGetValue(key, out var own)) return;
+                    m.Remove(key);
+                    if (tag != null) own.Tag = tag;
+                    m[id] = own;
+                    s.Seats = Format(m);
+                });
+            }
+        }
         while (d.Apps.Count < Slots) d.Apps.Add("");
         if (d.Layout.Count == 0) d.Layout = DeskLayout.Preset(6, false);
         return d;
     }
 
     /// <summary>The seat has settings of its own (else it shows the default desk).</summary>
-    public static bool HasOwn(IMyEntity seat) => seat != null && Parse(VdConfig.Current.Seats).ContainsKey(seat.EntityId);
+    public static bool HasOwn(IMyEntity seat) => seat != null && Find(Parse(VdConfig.Current.Seats), seat, out _, out _);
+
+    /// <summary>
+    /// A seat's saved desk: under its entity ID, else (the ID changed: the server's hangar, a blueprint paste) the one saved
+    /// for the same ship name, grid place and block type whose old seat is gone, so a second copy of a ship doesn't take
+    /// the first one's settings.
+    /// </summary>
+    private static bool Find(Dictionary<long, SeatDesk> map, IMyEntity seat, out long key, out SeatDesk d)
+    {
+        key = seat.EntityId;
+        if (map.TryGetValue(key, out d)) return true;
+        string tag = Tag(seat);
+        if (tag != null)
+            foreach (var kv in map)
+                if (kv.Value.Tag == tag && !MyEntities.EntityExists(kv.Key)) { key = kv.Key; d = kv.Value; return true; }
+        d = null;
+        return false;
+    }
+
+    /// <summary>
+    /// What stays the same when a ship comes back from the hangar with new IDs: the ship's name, the seat's place on the
+    /// grid and its block type, hashed (FNV-1a) to 16 hex digits. Null for anything that isn't a block.
+    /// </summary>
+    private static string Tag(IMyEntity seat)
+    {
+        if (!(seat is VRage.Game.ModAPI.IMyCubeBlock b) || b.CubeGrid == null) return null;
+        var p = b.Position;
+        string text = b.CubeGrid.CustomName + "|" + p.X + "," + p.Y + "," + p.Z + "|" + b.BlockDefinition.SubtypeId;
+        ulong h = 14695981039346656037UL;
+        foreach (char ch in text) { h ^= ch; h *= 1099511628211UL; }
+        return h.ToString("x16");
+    }
 
     /// <summary>Changes one seat's desk and saves it (on this PC); a null seat changes the default desk.</summary>
     public static void Change(IMyEntity seat, Action<SeatDesk> change)
@@ -779,6 +831,7 @@ internal static class Desk
             VdConfig.Change(s => { s.Apps = string.Join(",", d.Apps.Take(Slots)); s.Layout = DeskLayout.Format(d.Layout); });
             return;
         }
+        d.Tag = Tag(seat) ?? d.Tag;
         VdConfig.Change(s =>
         {
             var map = Parse(s.Seats);
@@ -804,13 +857,13 @@ internal static class Desk
     private static string Format(Dictionary<long, SeatDesk> map) =>
         string.Join(" ", map.Select(kv => kv.Key + ":" + kv.Value.Count + ":" + (kv.Value.Centred ? "c" : "s") + ":" + string.Join(",", kv.Value.Apps) +
                                           ":" + (kv.Value.Distance > 0 ? kv.Value.Distance.ToString("0.00", CultureInfo.InvariantCulture) : "") +
-                                          ":" + (kv.Value.On ? "1" : "0") + ":" + kv.Value.Opacity + ":" + DeskLayout.Format(kv.Value.Layout)));
+                                          ":" + (kv.Value.On ? "1" : "0") + ":" + kv.Value.Opacity + ":" + DeskLayout.Format(kv.Value.Layout) + ":" + kv.Value.Tag));
 
     public static void SetApp(IMyEntity seat, int slot, string app) => Change(seat, d => d.Apps[slot] = app ?? "");
 
     private static List<string> Split(string text) => (text ?? "").Split(',').Select(a => a.Trim()).Take(Slots).ToList();
 
-    /// <summary>"id:count:c|s:app,app,...:distance:on:opacity:layout" per seat (no layout: the Sides or Centre one for the count) (distance empty = default), space separated (the first prototype's "id:app,app,..." still reads).</summary>
+    /// <summary>"id:count:c|s:app,app,...:distance:on:opacity:layout:tag" per seat (no layout: the Sides or Centre one for the count) (distance empty = default), space separated (the first prototype's "id:app,app,..." still reads).</summary>
     private static Dictionary<long, SeatDesk> Parse(string text)
     {
         var map = new Dictionary<long, SeatDesk>();
@@ -830,6 +883,7 @@ internal static class Desk
                 d.On = f.Length >= 6 && f[5] == "1";
                 if (f.Length >= 7 && int.TryParse(f[6], out int op)) d.Opacity = Math.Max(0, Math.Min(100, op));
                 if (f.Length >= 8) d.Layout = DeskLayout.Parse(f[7]) ?? new List<ScreenPlace>();
+                if (f.Length >= 9) d.Tag = f[8];
             }
             else d.Apps = Split(f[1]);
             if (d.Layout.Count == 0) d.Layout = DeskLayout.Preset(count, d.Centred);

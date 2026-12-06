@@ -167,7 +167,7 @@ internal static class ShipApps
         s.Connectors = s.ConnectorsLocked = s.Drives = 0;
         var items = new Dictionary<MyDefinitionId, double>();
         var m = seat.WorldMatrix;
-        var vel = seat.CubeGrid.Physics?.LinearVelocity ?? Vector3.Zero;
+        var vel = TrueVelocity.Of(seat.CubeGrid);
         Vector3D stopDir = vel.LengthSquared() > 0.01 ? -Vector3D.Normalize(vel) : Vector3D.Zero;
         float ventSum = 0;
 
@@ -517,7 +517,7 @@ internal static class ShipApps
     private static void DrawStatus(VdCanvas c, Ship s, Sandbox.ModAPI.IMyShipController ctrl, float W, float H)
     {
         var card = new Card(c, W, H, "STATUS", s.Name, s.Jumps > 0 ? 10 : 9);
-        double speed = ctrl.GetShipSpeed(), g = ctrl.GetNaturalGravity().Length() / 9.81;
+        double speed = TrueVelocity.Of(ctrl.CubeGrid).Length(), g = ctrl.GetNaturalGravity().Length() / 9.81;
         card.Row("Speed", Speed(speed));
         card.Row("Mass", Kg(Mass(ctrl)));
         double bat = Frac(s.BatStored, s.BatMax);
@@ -641,7 +641,7 @@ internal static class ShipApps
     private static void DrawFlight(VdCanvas c, Ship s, Sandbox.ModAPI.IMyShipController ctrl, float W, float H)
     {
         var card = new Card(c, W, H, "FLIGHT", s.Name, 9);
-        double mass = Mass(ctrl), speed = ctrl.GetShipSpeed();
+        double mass = Mass(ctrl), speed = TrueVelocity.Of(ctrl.CubeGrid).Length();
         var grav = ctrl.GetNaturalGravity();
         double g = grav.Length();
         card.Row("Speed", Speed(speed));
