@@ -826,3 +826,40 @@ internal static class LcdSharpen
         catch (Exception e) { Plugin.Log.Throttled("couldn't sharpen an LCD screen: " + e.Message); }
     }
 }
+
+/// <summary>
+/// Keeps your own ship's screens drawn at Flip and Burn speeds. The game draws an LCD only while it's near the camera
+/// (MySessionComponentPanels.IsInRange: about 60-180 m by texture quality) and shows its standby picture otherwise. On SDX2
+/// Flip and Burn moves a fast ship itself, and the camera and the ship's blocks are measured a frame apart: at 37 km/s
+/// that's some 600 m, so every screen in the cockpit counts as out of range. For a screen on the ship (or anything joined
+/// to it) whose seat you're in, while it goes faster than 100 m/s, the distance is taken from the seat instead, which moves
+/// with the ship in the same frame. Other ships' screens, and slower flight, keep the game's own check. This PC only.
+/// </summary>
+[HarmonyPatch(typeof(Sandbox.Game.SessionComponents.MySessionComponentPanels), nameof(Sandbox.Game.SessionComponents.MySessionComponentPanels.IsInRange))]
+internal static class LcdInRange
+{
+    private const double FastSq = 100 * 100;
+    private static readonly AccessTools.FieldRef<Sandbox.Game.SessionComponents.MySessionComponentPanels, float> Mult =
+        AccessTools.FieldRefAccess<Sandbox.Game.SessionComponents.MySessionComponentPanels, float>("m_maxDistanceMultiplierSquared");
+    private static readonly AccessTools.FieldRef<Sandbox.Game.EntityComponents.MyMultiTextPanelComponent, Sandbox.Game.Entities.Cube.MyTerminalBlock> BlockOf =
+        AccessTools.FieldRefAccess<Sandbox.Game.EntityComponents.MyMultiTextPanelComponent, Sandbox.Game.Entities.Cube.MyTerminalBlock>("m_block");
+
+    private static void Prefix(Sandbox.Game.SessionComponents.MySessionComponentPanels __instance,
+                               Sandbox.Game.Entities.Blocks.IMyTextPanelProvider panelProvider, ref float maxDistanceSquared)
+    {
+        try
+        {
+            if (!(Sandbox.Game.World.MySession.Static?.ControlledEntity?.Entity is Sandbox.Game.Entities.MyCubeBlock seat)) return;
+            var seatGrid = seat.CubeGrid;
+            if (seatGrid?.Physics == null || seatGrid.Physics.LinearVelocity.LengthSquared() < FastSq) return;
+            var block = panelProvider as Sandbox.Game.Entities.MyCubeBlock
+                        ?? (panelProvider is Sandbox.Game.EntityComponents.MyMultiTextPanelComponent m ? BlockOf(m) : null);
+            var grid = block?.CubeGrid;
+            if (grid == null || (grid != seatGrid && !Sandbox.Game.Entities.MyCubeGridGroups.Static.Physical.HasSameGroup(grid, seatGrid))) return;
+            double d = (panelProvider.WorldPosition - seat.PositionComp.GetPosition()).LengthSquared();
+            // in range from the seat: let the game's check pass whatever the camera's distance
+            if (d < maxDistanceSquared * Mult(__instance)) maxDistanceSquared = float.MaxValue / 4;
+        }
+        catch (Exception e) { Plugin.Log.Throttled("couldn't keep an LCD screen in range: " + e.Message); }
+    }
+}
