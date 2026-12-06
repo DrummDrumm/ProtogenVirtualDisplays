@@ -49,6 +49,7 @@ namespace ProtogenVirtualDisplays.Api
         private Func<Sandbox.ModAPI.IMyCameraBlock, MatrixD> cameraView;
         private Action<string, Func<Vector4, bool>> setTargetOverlay;
         private Action<string, Func<IMyCubeBlock, string, int, double, bool>> setAppWheel;
+        private Action<string, Func<IMyCubeBlock, string, int, Vector2, int, bool>> setAppClick;
         private string targetName;
         private string overlayName, picturesName;
         private readonly List<string> added = new List<string>();
@@ -100,6 +101,7 @@ namespace ProtogenVirtualDisplays.Api
             Get(table, "CameraView", out cameraView);
             Get(table, "SetShipPictures", out setShipPictures);
             Get(table, "SetAppWheel", out setAppWheel);
+            Get(table, "SetAppClick", out setAppClick);
             IsReady = true;
             // every time: Virtual Displays forgets its app providers when a world unloads
             if (onReady != null) onReady();
@@ -211,6 +213,19 @@ namespace ProtogenVirtualDisplays.Api
         {
             if (setAppWheel == null || string.IsNullOrEmpty(name)) return false;
             setAppWheel(name, wheel);
+            return true;
+        }
+
+        /// <summary>
+        /// Clicks on your apps: click(seat, key, slot, point, button) is called when the player clicks with the cursor on a
+        /// virtual screen showing one of your keys. point is where on the screen, as fractions of its width and height
+        /// from its top left (0..1); button is 0 left, 1 right. Return true when you used it. null takes yours away.
+        /// False when this Virtual Displays is too old to have it.
+        /// </summary>
+        public bool SetAppClick(string name, Func<IMyCubeBlock, string, int, Vector2, int, bool> click)
+        {
+            if (setAppClick == null || string.IsNullOrEmpty(name)) return false;
+            setAppClick(name, click);
             return true;
         }
     }

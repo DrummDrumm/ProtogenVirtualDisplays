@@ -61,8 +61,15 @@ internal static class VdCursor
                 Desk.Redraw(slot);
                 return;
             }
-            // another plugin's app takes the wheel only: no keys or DETAILS button of the ship apps on it
-            if (!ShipApps.Is(app)) { SetScreen(-1); SetKey((-1, default, null)); return; }
+            // another plugin's app takes the wheel and clicks only: no keys or DETAILS button of the ship apps on it
+            if (!ShipApps.Is(app))
+            {
+                SetScreen(-1); SetKey((-1, default, null));
+                bool lc = input.IsNewLeftMousePressed(), rc = input.IsNewRightMousePressed();
+                if ((lc || rc) && VdApi.HasClick && w > 0 && h > 0 && SharedCursor.Claim(Owner)
+                    && VdApi.Click(seat, app, slot, new Vector2(x / w, y / h), lc ? 0 : 1)) Desk.Redraw(slot);
+                return;
+            }
             SetScreen(slot);
             if (input.IsNewRightMousePressed())
             {

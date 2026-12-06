@@ -105,6 +105,7 @@ internal static class VdApi
         ["SetTargetOverlay"] = new Action<string, Func<Vector4, bool>>(SetTargetOverlay),
         ["CameraView"] = new Func<Sandbox.ModAPI.IMyCameraBlock, MatrixD>(CameraView),
         ["SetAppWheel"] = new Action<string, Func<IMyCubeBlock, string, int, double, bool>>(SetAppWheel),
+        ["SetAppClick"] = new Action<string, Func<IMyCubeBlock, string, int, Vector2, int, bool>>(SetAppClick),
     };
 
     /// <summary>The app providers' wheel handlers, by provider name: (seat, key, slot, notches up +) -> used.</summary>
@@ -121,6 +122,34 @@ internal static class VdApi
             if (!wheels.ContainsKey(name)) Plugin.Log.Write(name + " takes the mouse wheel on its apps");
             wheels[name] = wheel;
         }
+    }
+
+    /// <summary>The app providers' click handlers, by provider name: (seat, key, slot, point, button) -> used. The point
+    /// is where on the screen, as fractions of its width and height from its top left; button 0 left, 1 right.</summary>
+    private static readonly Dictionary<string, Func<IMyCubeBlock, string, int, Vector2, int, bool>> clicks = new Dictionary<string, Func<IMyCubeBlock, string, int, Vector2, int, bool>>();
+
+    public static bool HasClick => clicks.Count > 0;
+
+    private static void SetAppClick(string name, Func<IMyCubeBlock, string, int, Vector2, int, bool> click)
+    {
+        if (string.IsNullOrEmpty(name)) return;
+        if (click == null) clicks.Remove(name);
+        else
+        {
+            if (!clicks.ContainsKey(name)) Plugin.Log.Write(name + " takes clicks on its apps");
+            clicks[name] = click;
+        }
+    }
+
+    /// <summary>A click on a provider's app: true when one of them used it.</summary>
+    public static bool Click(IMyCubeBlock seat, string key, int slot, Vector2 point, int button)
+    {
+        foreach (var kv in clicks)
+        {
+            try { if (kv.Value(seat, key, slot, point, button)) return true; }
+            catch (Exception e) { Plugin.Log.Throttled(kv.Key + " failed on a click: " + e.Message); }
+        }
+        return false;
     }
 
     /// <summary>The mouse wheel turned over a provider's app: true when one of them used it.</summary>
