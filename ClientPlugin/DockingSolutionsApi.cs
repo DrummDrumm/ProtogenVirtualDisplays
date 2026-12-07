@@ -33,6 +33,9 @@ namespace ProtogenDocking.Api
 
         private Action onReady;
         private bool registered;
+        // the game's utilities outlive the world, but MyAPIGateway.Utilities is cleared when it closes: unregister on the
+        // one we registered on, or a late Unload leaves our handler in place for the next world
+        private IMyUtilities utilities;
 
         public bool IsReady { get; private set; }
         public int Version { get; private set; }
@@ -58,16 +61,18 @@ namespace ProtogenDocking.Api
             this.onReady = onReady;
             if (!registered)
             {
-                MyAPIGateway.Utilities.RegisterMessageHandler(Channel, OnMessage);
+                utilities = MyAPIGateway.Utilities;
+                utilities.RegisterMessageHandler(Channel, OnMessage);
                 registered = true;
             }
-            MyAPIGateway.Utilities.SendModMessage(Channel, Request);
+            utilities.SendModMessage(Channel, Request);
         }
 
         public void Unload()
         {
-            if (registered) MyAPIGateway.Utilities.UnregisterMessageHandler(Channel, OnMessage);
+            try { if (registered && utilities != null) utilities.UnregisterMessageHandler(Channel, OnMessage); } catch { }
             registered = false;
+            utilities = null;
             IsReady = false;
             onReady = null;
         }
