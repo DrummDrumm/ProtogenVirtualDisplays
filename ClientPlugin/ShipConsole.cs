@@ -30,7 +30,8 @@ internal static class ShipConsole
     {
         public long Grid;
         public double ListsAt = -100, ReadAt = -100, SampleAt = -100;
-        public readonly List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
+        /// <summary>The ship's blocks, shared with the other screens (see ShipBlocks).</summary>
+        public List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
         public string Name = "";
         public readonly List<Tank> Tanks = new List<Tank>();
         public float Water = float.NaN, Cargo = float.NaN;
@@ -84,13 +85,7 @@ internal static class ShipConsole
         if (now - d.ListsAt > 5)
         {
             d.ListsAt = now;
-            d.Blocks.Clear();
-            try
-            {
-                foreach (var g in MyCubeGridGroups.Static.Mechanical.GetGroup(grid)?.Nodes.Select(n => n.NodeData) ?? new[] { grid })
-                    foreach (var b in g.GetFatBlocks()) d.Blocks.Add(b);
-            }
-            catch (Exception e) { Plugin.Log.Throttled("ship console: block list failed: " + e.Message); }
+            d.Blocks = ShipBlocks.Of(grid);
             d.ReadAt = -100;
         }
         if (now - d.ReadAt > 1)

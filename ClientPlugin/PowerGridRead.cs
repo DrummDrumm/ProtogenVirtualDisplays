@@ -15,7 +15,8 @@ internal static partial class PowerGrid
     private sealed class Cache
     {
         public readonly Data D = new Data();
-        public readonly List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
+        /// <summary>The ship's blocks, shared with the other screens (see ShipBlocks).</summary>
+        public List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
     }
 
     private static readonly Dictionary<long, Cache> ships = new Dictionary<long, Cache>();
@@ -36,13 +37,7 @@ internal static partial class PowerGrid
         if (now - d.ListsAt > 5)
         {
             d.ListsAt = now;
-            s.Blocks.Clear();
-            try
-            {
-                foreach (var g in MyCubeGridGroups.Static.Mechanical.GetGroup(grid)?.Nodes.Select(n => n.NodeData) ?? new[] { grid })
-                    foreach (var b in g.GetFatBlocks()) s.Blocks.Add(b);
-            }
-            catch (Exception e) { Plugin.Log.Throttled("power grid: block list failed: " + e.Message); }
+            s.Blocks = ShipBlocks.Of(grid);
             d.ReadAt = -100;
         }
         if (now - d.ReadAt > 1)

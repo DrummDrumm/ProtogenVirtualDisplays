@@ -94,7 +94,8 @@ internal static class ShipApps
     {
         public long Grid;
         public double ListsAt = -100, ReadAt = -100;
-        public readonly List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
+        /// <summary>The ship's blocks, shared with the other screens (see ShipBlocks).</summary>
+        public List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
         public string Name = "";
         // power (MW, MWh)
         public float BatStored, BatMax, BatIn, BatOut, ProdOut, ProdMax, ReactorOut, ReactorMax, SolarOut, SolarMax, OtherOut, OtherMax;
@@ -136,13 +137,7 @@ internal static class ShipApps
         if (now - s.ListsAt > 5)
         {
             s.ListsAt = now;
-            s.Blocks.Clear();
-            try
-            {
-                foreach (var g in MyCubeGridGroups.Static.Mechanical.GetGroup(grid)?.Nodes.Select(n => n.NodeData) ?? new[] { grid })
-                    foreach (var b in g.GetFatBlocks()) s.Blocks.Add(b);
-            }
-            catch (Exception e) { Plugin.Log.Throttled("ship apps: block list failed: " + e.Message); }
+            s.Blocks = ShipBlocks.Of(grid);
             s.ReadAt = -100;
         }
         if (now - s.ReadAt > 1)

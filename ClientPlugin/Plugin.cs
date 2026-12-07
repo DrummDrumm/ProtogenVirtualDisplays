@@ -96,11 +96,13 @@ internal static class GamePlayDrawPatch
             lock (list)
             {
                 int added = list.Count - before;
-                if (added > 0 && before > 0 && before <= list.Count)
+                if (added > 0 && before > 0)
                 {
-                    var mine = list.GetRange(before, added);
-                    list.RemoveRange(before, added);
-                    list.InsertRange(0, mine);
+                    // move them to the front in place (a rotation by three reversals): no list is made each frame
+                    int count = list.Count;
+                    list.Reverse(0, count);
+                    list.Reverse(0, added);
+                    list.Reverse(added, count - added);
                 }
             }
         }

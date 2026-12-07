@@ -147,7 +147,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
     private void GeneralPage(float top)
     {
         var s = VdConfig.Current;
-        Column(-0.44f, -0.2f, 0.22f, top);
+        Column(-0.44f, -0.2f, 0.21f, top);   // the two panels keep a gap between them (each reaches 0.012 past its column)
         Section("VIRTUAL SCREENS");
         KeyRow("On / off key", "Switches the virtual screens of the seat you sit in on and off. Click, then press the key with any Ctrl / Alt / Shift. " +
             "Backspace or Delete = no key (the toolbar action and /vd still work), Esc = keep it. The key still does its normal job in the game too, so pick a free one (/vd key).");
@@ -178,7 +178,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             s.Upright, v => Set(x => x.Upright = v));
         EndColumn();
 
-        Column(0.03f, 0.2f, 0.22f, top);
+        Column(0.045f, 0.215f, 0.22f, top);
         Section("WORKS WITH");
         Status("Docking Solutions", DockingLink.Ready ? "Loaded: Docking Assist, dock camera" : "Not loaded (no dock apps)");
         Status("Target View", TargetViewLink.Present ? "Loaded: target camera" : "Not seen yet");
@@ -196,7 +196,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
     {
         var seat = Target(out var seats);
         var d = Desk.DeskFor(seat);
-        Column(-0.44f, -0.22f, 0.24f, top);
+        Column(-0.44f, -0.22f, 0.23f, top);
         Section("SEAT");
         SeatPicker(seats, seat);
         if (seat != null)
@@ -215,7 +215,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             Note("Every seat starts with this desk until you change it.");
         EndColumn();
 
-        Column(0.03f, 0.13f, 0.3f, top);
+        Column(0.045f, 0.145f, 0.3f, top);
         Section("APPS (" + d.Count + (d.Count == 1 ? " SCREEN)" : " SCREENS)"));
         var apps = Desk.Apps(seat);
         for (int i = 0; i < d.Count; i++)
@@ -234,13 +234,15 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         bool own = Desk.HasOwn(seat);
         Label(own ? "Has its own screens" : "Shows the default desk", own ? "This seat keeps its own apps and layout." :
             "Changing anything here gives this seat its own screens, starting from the default desk.");
-        if (own)
-            Button("Use the default desk", "Forgets this seat's own apps and layout: it shows the default desk again.", () =>
-            {
-                Desk.Forget(seat);
-                note = "This seat shows the default desk again.";
-                RecreateControls(false);
-            });
+        if (!own) { y += RowH; return; }
+        // the button on its own row across the column: beside the label it covered it where the control column is narrow
+        y += RowH * 0.8f;
+        Button("Use the default desk", "Forgets this seat's own apps and layout: it shows the default desk again.", () =>
+        {
+            Desk.Forget(seat);
+            note = "This seat shows the default desk again.";
+            RecreateControls(false);
+        }, labelled: false);
         y += RowH;
     }
 
@@ -504,7 +506,6 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         var axis = new Color(255, 190, 90, 90);
         c.Rect(cx, oy, line * 2, gh, axis);
         c.Rect(ox, cy, gw, line * 2, axis);
-        c.Text("ahead", cx + 4 * u, oy + 4 * u, 14 * u, new Color(255, 190, 90, 160), ProtogenVirtualDisplays.Align.Left, false);
 
         // your view without turning your head: the camera's field of view
         var cam = Sandbox.Game.World.MySector.MainCamera;
@@ -516,7 +517,6 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         var view = new Color(120, 200, 255, 110);
         c.Rect(vx0, vy0, vx1 - vx0, line * 2, view); c.Rect(vx0, vy1 - line * 2, vx1 - vx0, line * 2, view);
         c.Rect(vx0, vy0, line * 2, vy1 - vy0, view); c.Rect(vx1 - line * 2, vy0, line * 2, vy1 - vy0, view);
-        c.Text("your view", vx0 + 4 * u, vy0 + 4 * u, 13 * u, new Color(120, 200, 255, 170), ProtogenVirtualDisplays.Align.Left, false);
 
         for (int i = 0; i < work.Count; i++)
         {
@@ -547,7 +547,18 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
                 c.Rect(x + w - hs, yy + h - hs, hs, hs, new Color(255, 191, 90));
             }
         }
+        // the guides' names go over the screens (on a dark tag, so they read on top of one): "your view" just above its box,
+        // inside the grid when the box reaches the top
+        GuideTag("ahead", cx + 4 * u, oy + 4 * u, 14 * u, new Color(255, 190, 90, 200), u);
+        float tagY = vy0 - 19 * u >= oy ? vy0 - 19 * u : vy0 + 4 * u;
+        GuideTag("your view", vx0 + 4 * u, tagY, 13 * u, new Color(120, 200, 255, 210), u);
         c.Replay(0, 0);
+    }
+
+    private void GuideTag(string text, float x, float y, float px, Color colour, float u)
+    {
+        canvas.Rect(x - 3 * u, y - 1 * u, text.Length * px * 0.62f + 6 * u, px * 1.3f, new Color(0, 0, 0, 200));
+        canvas.Text(text, x, y, px, colour, ProtogenVirtualDisplays.Align.Left, false);
     }
 
     // ------------------------------------------------------------------ the seat picked
@@ -567,7 +578,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         var names = new List<string> { "Seats not set yet (default)" };
         foreach (var c in seats)
         {
-            string n = Short(c.DisplayNameText ?? c.DefinitionDisplayNameText, 26);
+            string n = Short(c.DisplayNameText ?? c.DefinitionDisplayNameText, 20);   // room for "(you're here)" in the narrower Screens tab
             if (c == seats[0]) n += " (you're here)";
             else if (!Desk.HasOwn(c)) n += " (default)";
             names.Add(n);
@@ -737,11 +748,39 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         Controls.Add(l);
     }
 
+    /// <summary>A small note across the column, wrapped onto more lines when it's wider than the column.</summary>
     private void Note(string text, Vector4? colour = null)
     {
-        Controls.Add(new MyGuiControlLabel(new Vector2(labelX + 0.01f, y - 0.008f), text: text, textScale: 0.65f,
-            originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER) { ColorMask = colour ?? new Vector4(0.7f, 0.7f, 0.7f, 1) });
-        y += RowH * 0.55f;
+        const float scale = 0.65f;
+        float maxW = (controlX + controlW - labelX - 0.01f) * 0.97f;
+        foreach (var line in Wrap(text, maxW, scale * VRage.Game.Localization.MyLanguage.Instance.LanguageTextScale))
+        {
+            Controls.Add(new MyGuiControlLabel(new Vector2(labelX + 0.01f, y - 0.008f), text: line, textScale: scale,
+                originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER) { ColorMask = colour ?? new Vector4(0.7f, 0.7f, 0.7f, 1) });
+            y += RowH * 0.55f;
+        }
+    }
+
+    /// <summary>Splits text at spaces into lines no wider than maxW (screen units) in the labels' font.</summary>
+    private static List<string> Wrap(string text, float maxW, float scale)
+    {
+        var lines = new List<string>();
+        var sb = new StringBuilder();
+        var probe = new StringBuilder();
+        foreach (var word in text.Split(' '))
+        {
+            probe.Clear().Append(sb);
+            if (probe.Length > 0) probe.Append(' ');
+            probe.Append(word);
+            if (sb.Length > 0 && MyGuiManager.MeasureString("Blue", probe, scale).X > maxW)
+            {
+                lines.Add(sb.ToString());
+                sb.Clear().Append(word);
+            }
+            else sb.Clear().Append(probe);
+        }
+        if (sb.Length > 0) lines.Add(sb.ToString());
+        return lines;
     }
 
     private void Status(string text, string value)

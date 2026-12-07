@@ -30,6 +30,7 @@ public class VdSession : MySessionComponentBase
         VdApi.Unload();
         ChatLog.Detach();
         TrueVelocity.Unload();
+        ScreenCaches.Clear();
     }
 
     private static void OnMessage(string text, ref bool sendToOthers)

@@ -277,7 +277,7 @@ internal static class Desk
             var desk = DeskFor(seat);
             var apps = desk.Apps;
             var layout = desk.Layout;
-            if (apps.Take(layout.Count).All(a => a.Length == 0)) return;
+            if (!AnyShown(apps, layout.Count)) return;
             Showing = true;
 
             var s = VdConfig.Current;
@@ -394,6 +394,36 @@ internal static class Desk
 
     private static string MaterialName(int slot, ScreenShape shape, int h) => "ProtogenVD_" + slot + "_" + shape + "_" + h;
 
+    /// <summary>Each screen, shape and height's material name and ID, built once so drawing a panel makes no strings.</summary>
+    private static readonly (string Name, MyStringId Id)[,,] materials = MakeMaterialNames();
+
+    private static (string, MyStringId)[,,] MakeMaterialNames()
+    {
+        var shapes = (ScreenShape[])Enum.GetValues(typeof(ScreenShape));
+        int maxShape = 0;
+        foreach (var s in shapes) maxShape = Math.Max(maxShape, (int)s);
+        var res = new (string, MyStringId)[Slots, maxShape + 1, TexHeights.Length];
+        for (int i = 0; i < Slots; i++)
+            foreach (var s in shapes)
+                for (int k = 0; k < TexHeights.Length; k++)
+                {
+                    string name = MaterialName(i, s, TexHeights[k]);
+                    res[i, (int)s, k] = (name, MyStringId.GetOrCompute(name));
+                }
+        return res;
+    }
+
+    /// <summary>Any app on the first count screens.</summary>
+    private static bool AnyShown(IList<string> apps, int count)
+    {
+        for (int i = 0; i < count && i < apps.Count; i++) if (apps[i].Length > 0) return true;
+        return false;
+    }
+
+    /// <summary>Place's results and working space, reused each frame.</summary>
+    private static readonly (Vector3D Centre, Vector3D Dir, double W, double H)[] placeRes = new (Vector3D, Vector3D, double, double)[Slots];
+    private static readonly int[] placeGroup = new int[Slots];
+
     private static bool materialsMade;
 
     /// <summary>
@@ -427,13 +457,14 @@ internal static class Desk
     /// Where each screen hangs: (centre, facing direction, width, height in metres). A screen alone is flat, faces your eyes from
     /// where it hangs, is upright to the seat and as wide as its angle on the grid. Screens that share an edge on the grid (with
     /// an app on them) are one group, laid on one flat plane that faces your eyes from the group's middle, so they keep one angle
-    /// and their edges meet. A group wider or taller than 120° can't be one flat plane: its screens hang alone.
+    /// and their edges meet. A group wider or taller than 120° can't be one flat plane: its screens hang alone. The array is
+    /// reused each frame: only its first min(layout count, Slots) entries are this frame's.
     /// </summary>
     private static (Vector3D Centre, Vector3D Dir, double W, double H)[] Place(IList<ScreenPlace> layout, IList<string> apps, Vector3D eye, MatrixD m, double dist)
     {
         int n = Math.Min(layout.Count, Slots);
-        var res = new (Vector3D, Vector3D, double, double)[n];
-        var group = new int[n];
+        var res = placeRes;
+        var group = placeGroup;
         for (int i = 0; i < n; i++) group[i] = i;
         int Root(int i) { while (group[i] != i) i = group[i] = group[group[i]]; return i; }
         bool Shown(int i) => i < apps.Count && apps[i].Length > 0;
@@ -494,7 +525,7 @@ internal static class Desk
         }
         sl.TexH = texH;
         float w = (float)Math.Round(texH * pl.Aspect), h = texH;
-        string mat = MaterialName(i, pl.Shape, texH);
+        var (mat, matId) = materials[i, (int)pl.Shape, Array.IndexOf(TexHeights, texH)];
         // a camera screen (or the Docking Assist's live dock camera): the feed's picture goes on a second panel just behind
         // this one, in the box the screen leaves clear for it; null status = the feed shows
         string camStatus = "";
@@ -559,7 +590,7 @@ internal static class Desk
             MyTransparentGeometry.AddBillboardOriented(MyStringId.GetOrCompute(SpriteRedirect.PicturePrefix + i), Vector4.One, at, (Vector3)(-right), (Vector3)up,
                 (float)(picBox.Z / w * wm / 2), (float)(picBox.W / h * hm / 2), Vector2.Zero, MyBillboard.BlendTypeEnum.PostPP);
         }
-        MyTransparentGeometry.AddBillboardOriented(MyStringId.GetOrCompute(mat), Vector4.One, centre, (Vector3)(-right), (Vector3)up,
+        MyTransparentGeometry.AddBillboardOriented(matId, Vector4.One, centre, (Vector3)(-right), (Vector3)up,
             (float)(wm / 2), (float)(hm / 2), Vector2.Zero, MyBillboard.BlendTypeEnum.PostPP);
     }
 
