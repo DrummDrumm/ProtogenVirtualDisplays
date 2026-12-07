@@ -199,6 +199,13 @@ internal static class TrueVelocity
         return grid.Physics?.LinearVelocity ?? Vector3D.Zero;
     }
 
+    /// <summary>Lets go of the world's session and Flip and Burn's API (when the world unloads).</summary>
+    public static void Unload()
+    {
+        try { utilities?.UnregisterMessageHandler(Channel, OnMessage); } catch { }
+        session = null; utilities = null; getVelocity = null;
+    }
+
     /// <summary>Asks Flip and Burn for its API once per world (a new world drops the old one's).</summary>
     private static void Hook()
     {

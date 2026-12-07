@@ -288,7 +288,8 @@ vd.Unload();                                          // in UnloadData; also rem
   `draw(seat, key, slot, rect, opacity)` draws one of them into `rect` (x, y, width, height in screen pixels) and
   returns false if it isn't yours. `RemoveApps(name)` takes them out again.
 - `Showing()`: the screens are up now (step your own HUD aside).
-- `Open()`, `Command(args)`: switch the screens on, or run a `/vd` command and get its reply.
+- `Open()`, `Command(args)`: switch the screens on, or run a `/vd` command and get its reply (not `chat`: showing
+  filtered chat is the player's own choice).
 - `SetTheme(dict)`: colours (`Main`, `Dim`, `Accent`, `Text`, `Background` as `Color`) and fonts (`Font`, `NumberFont`).
 - `Describe()`: the settings line `/vd` shows.
 - `CameraView(camera)`: the camera a camera block's picture is drawn with (rolled to the seat): place overlay marks with

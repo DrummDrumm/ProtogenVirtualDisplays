@@ -29,6 +29,7 @@ public class VdSession : MySessionComponentBase
         DockingLink.Unload();
         VdApi.Unload();
         ChatLog.Detach();
+        TrueVelocity.Unload();
     }
 
     private static void OnMessage(string text, ref bool sendToOthers)

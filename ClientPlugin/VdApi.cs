@@ -71,6 +71,7 @@ internal static class VdApi
         loaded = false;
         Providers.Clear();
         wheels.Clear();
+        clicks.Clear();
         CameraOverlay = null; CameraOverlayName = null;
         TargetOverlay = null; TargetOverlayName = null;
         ShipPictures = null; ShipPicturesName = null;
@@ -94,7 +95,7 @@ internal static class VdApi
         ["Version"] = new Func<int>(() => Version),
         ["Showing"] = new Func<bool>(() => Desk.Showing),
         ["Open"] = new Func<bool>(() => Desk.Open),
-        ["Command"] = new Func<string, string>(VdSession.Command),
+        ["Command"] = new Func<string, string>(ApiCommand),
         ["Describe"] = new Func<string>(Desk.Describe),
         ["AddApps"] = new Action<string, Func<IMyCubeBlock, List<MyTuple<string, string, string>>>, Func<IMyCubeBlock, string, int, Vector4, float, bool>>(AddApps),
         ["RemoveApps"] = new Action<string>(RemoveApps),
@@ -112,6 +113,18 @@ internal static class VdApi
     private static readonly Dictionary<string, Func<IMyCubeBlock, string, int, double, bool>> wheels = new Dictionary<string, Func<IMyCubeBlock, string, int, double, bool>>();
 
     public static bool HasWheel => wheels.Count > 0;
+
+    /// <summary>
+    /// A /vd command from another plugin or mod. "chat" (showing chat a chat filter hid) is the player's own choice, made in
+    /// the settings window or with /vd chat, so it's refused here.
+    /// </summary>
+    private static string ApiCommand(string args)
+    {
+        var first = (args ?? "").Trim().Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+        if (first.Length > 0 && first[0].Equals("chat", StringComparison.OrdinalIgnoreCase))
+            return "Showing filtered chat is the player's choice: the settings window or /vd chat on|off.";
+        return VdSession.Command(args);
+    }
 
     private static void SetAppWheel(string name, Func<IMyCubeBlock, string, int, double, bool> wheel)
     {
