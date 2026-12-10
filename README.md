@@ -32,9 +32,9 @@ The toolbar actions and terminal controls keep their old `Protogen_Desk*` IDs, s
 
 Sitting in a cockpit, seat or crash couch in first person, switch its virtual screens on with **Ctrl+Shift+D**, the cockpit toolbar action **Virtual Screens: on / off**, `/vd on|off`, or the **Virtual screens** On/Off switch in the seat's terminal. You get up to twelve screens hanging in the cockpit round you, fixed in place like real screens: they don't turn to follow your head. Hold **Alt** (free look) and look round to read them. The setting is saved per seat: while it's on, the screens come up whenever you sit there, and go when you stand up. Press the key again to switch them off. 
 
-Each screen runs one app: the built-in ship apps, this plugin's camera feeds and Target View's target camera, the Docking Assist with the Docking Solutions plugin, the map and route apps with the SDX2 System Map, the hull and damage apps with Damage Control, or an app another plugin adds through the API. Each seat keeps its own screens (apps, layout, distance, background), so a desk and two cockpits can all differ. They're saved on this PC by the seat, and found again when the ship comes back from a server's hangar or a blueprint with new block IDs (by the ship's name, the seat's place and its block type). Set them up in the settings window (Ctrl+Alt+V, see below), or per cockpit or control seat in its terminal, under **Virtual Screens**, right after the game's own LCD settings. It works like the vanilla screens: highlight a screen in the list, set **Content**, then click the app.
+Each screen runs one app: the built-in ship apps, this plugin's camera feeds and Target View's target camera, the Docking Assist with the Docking Solutions plugin, the map app with the SDX2 System Map, the route info app with its Route Planner, the hull and damage apps with Damage Control, or an app another plugin adds through the API. Each seat keeps its own screens (apps, layout, distance, background), so a desk and two cockpits can all differ. They're saved on this PC by the seat, and found again when the ship comes back from a server's hangar or a blueprint with new block IDs (by the ship's name, the seat's place and its block type). Set them up in the settings window (Ctrl+Alt+V, see below), or per cockpit or control seat in its terminal, under **Virtual Screens**, right after the game's own LCD settings. It works like the vanilla screens: highlight a screen in the list, set **Content**, then click the app.
 - **Virtual screens:** On/Off for this seat (the same switch as the key and toolbar action).
-- **Number of virtual screens:** 1 to 12 (new ones go wherever there's room; place them on the settings window's Layout tab).
+- **Number of virtual screens:** 1 to 12 (new ones go wherever there's room; place them on the settings window's Screens tab).
 - **Virtual screen layout:** puts the seat's screens in a ready-made layout. *Sides* keeps the forward view clear (screen 1 left, 2 right, 3 far left, 4 far right, 5 overhead, 6 low centre); *Centre* puts them in a row straight ahead, 36° apart, left to right (six make two rows of three, top row first).
 - **Virtual screen distance:** how far the screens hang from your eyes in this seat, 0.7 to 1.5 m (seats you haven't set use the `/vd distance` value).
 - **Virtual Screens** list: "Virtual Screen 1 (left)" and so on, one per screen in use (hover a screen to see its app).
@@ -203,7 +203,7 @@ away or out of view may show an old picture. What a programmable block script dr
 
 ## Settings window
 
-![The Layout tab of the settings window](docs/layout-window.jpg)
+![The settings window's layout preview](docs/layout-window.jpg)
 
 Open it with Pulsar's **Config** button for the plugin, or **Ctrl+Alt+V** in game. Changes apply at once and are written
 to the settings file when the window closes. It has four tabs, laid out like the other Protogen Systems windows:
@@ -213,18 +213,33 @@ to the settings file when the window closes. It has four tabs, laid out like the
   **WORKS WITH** shows which of the other plugins it has found.
 - **Screens:** **Seat** picks the seat you change: any cockpit, seat or remote control on your ship (and on anything
   joined to it by rotors, pistons or hinges), or *Seats not set yet*, the default desk every seat shows until you change
-  it. Then that seat's on/off, distance and background, and the app on each screen, camera blocks and groups included.
-  *Use the default desk* forgets a seat's own screens.
-- **Layout:** the same **Seat** picker and a preview of the seat's screens on a grid round your eyes (3° a cell), with
-  straight ahead and your view without turning your head marked. Drag a screen to move it, drag its corner or turn the
-  mouse wheel to resize it, arrow keys nudge it. Screens snap to the grid and stop against each other, so they can sit
-  flush but never overlap. For the picked screen: its app, its **Shape** (*Square 1:1* like the LCD Panel, *Wide 2:1*
-  like the Wide LCD, *4:3* like the camera feeds, so apps and screen scripts made for those fit without stretching),
-  Smaller / Bigger and Remove. **Add screen** (up to 12), and the ready-made **Sides** and **Centre** layouts.
-- **Help:** short instructions for getting started, every seat its own, the layout tab, the apps, distance and drawing,
+  it. Then its on/off and a preview of its screens on a grid round your eyes (3° a cell), with straight ahead and your
+  view without turning your head marked. Click a screen to pick it, drag it to move it, drag its corner or turn the mouse
+  wheel to resize it, arrow keys nudge it. Screens snap to the grid and stop against each other, so they can sit flush but
+  never overlap. Under the preview, a tick box per screen shows or hides each one. For the picked screen: its app (camera
+  blocks and groups included), its **Shape** (*Square 1:1* like the LCD Panel, *Wide 2:1* like the Wide LCD, *4:3* like the
+  camera feeds, so apps and screen scripts made for those fit without stretching), Smaller / Bigger, **Remove** and **Add
+  screen** (up to 12). **Layout:** the ready-made **Sides** and **Centre**, **Copy the HUD** (the HUD panels as screens,
+  hung where they show when you look straight ahead), **Default desk** (forgets a seat's own screens), and the seat's
+  distance and background. **Profiles:** type a name and **Save** to keep the seat's screens, **Load** to put a saved
+  setup on any seat, **Delete** to forget one.
+- **HUD:** laid out like the Screens tab, for apps drawn flat on your HUD, apart from the seats' virtual screens. They show whenever you sit in a seat, in
+  first or third person, with or without the virtual screens, and the same panels show in every seat. A preview of your
+  display: click a panel to pick it, drag it to move it, drag its corner or turn the mouse wheel to resize it, arrow keys nudge it. Under it,
+  a tick box per panel shows or hides each one. **HUD panels on** switches them all, **Background** sets how solid they
+  are. For the picked panel: its app, its shape, Smaller / Bigger and Remove. **Add panel** (up to 8), and **Copy the
+  desk** replaces the panels with the virtual screens of the seat picked on the Screens tab, placed where
+  they are when you look straight ahead. **Profiles:** type a name and **Save** to keep a setup, **Load** to put one back,
+  **Delete** to forget one. The game's own HUD (toolbar, status plates, chat) shows in the preview in grey, and other
+  plugins that share where they draw on the HUD in blue with their names, so you can keep your panels clear of them.
+  Faint means hidden right now; dashed means it only comes up for a while (a picture-in-picture).
+  Drag another plugin's outline, or its corner, to move or resize it from here, for plugins that allow it. In a seat,
+  each panel in the preview shows its app as it looks on the HUD.
+- **Help:** short instructions for getting started, every seat its own, the Screens and HUD tabs, the apps, distance and drawing,
   camera feeds and frame rate, the other plugins, the keys and commands, and what to check when something's wrong.
 
-**Defaults** puts the General settings and the default desk back. Each seat's own screens are kept.
+**Defaults** puts the General settings and the default desk back. Each seat's own screens, the HUD panels and the HUD
+profiles are kept.
 
 ## Commands
 
@@ -240,6 +255,12 @@ to the settings file when the window closes. It has four tabs, laid out like the
 | `/vd upright on\|off` | camera block pictures turned so the seat's up is up |
 | `/vd hidehud on\|off` | hide the screens with the game HUD (Tab) |
 | `/vd chat on\|off` | show chat that a chat filter plugin hid on the Comms screen |
+| `/vd screen <n> on\|off` | show or hide one of this seat's virtual screens (without on/off: switch it) |
+| `/vd profile <name>` | put a saved screens profile on this seat; `/vd profile save <name>` and `/vd profile delete <name>`, `/vd profiles` lists them |
+| `/vd hud` | switch the HUD panels on or off (`/vd hud on\|off` sets it) |
+| `/vd hud <profile>` | load a saved HUD profile; `/vd hud next` loads the next one, `/vd hud profiles` lists them |
+| `/vd hud save <name>` | save the HUD panels as a profile (`/vd hud delete <name>` forgets one) |
+| `/vd hud panel <n> on\|off` | show or hide one HUD panel (without on/off: switch it) |
 | `/vd reload` | reread the settings file |
 
 The settings window (Ctrl+Alt+V) has all of these too.
@@ -263,10 +284,11 @@ Every link is optional: whatever isn't loaded, the rest keeps working.
 - **Protogen Systems Camera Overlays:** its overlay (the frame style, range to a locked target, the gun crosshair and
   the camera details, as set in its own settings) replaces the plain frame and crosshair on camera block and camera
   group screens. Its overlay is drawn every frame over the picture. Without it, the plain frame is drawn.
-- **SDX2 System Map:** adds *MAP - System map* (the map round your ship, following it, with your route),
-  *MAP - Route* (the whole route from above, north up, as its *System Map: route* LCD script) and *MAP - Route info*
-  (destination, distance, time, top speed, flip point, water needed against water aboard, and the autopilot's state).
-  Outside an SDX2 world they say so; while the map is paused (admin mode) they say *Paused*.
+- **SDX2 System Map:** adds *MAP - System map* (the map round your ship, following it). Outside an SDX2 world it
+  says so; while the map is paused (admin mode) it says *Paused*.
+- **SDX2 Route Planner** (the map's companion): adds *ROUTE - Route info* (destination, distance, time, top speed,
+  flip point, water needed and the state). Screens set to the old map's *Route info* move to it, and ones set to its
+  old *Route* view show the system map.
 - **Protogen Systems Damage Control:** adds *DMG - Hull*, *DMG - Damage log* and *DMG - View 1-4*, as its LCD apps
   draw them, for the ship you sit in. The views' sides are set in Damage Control's own settings.
 

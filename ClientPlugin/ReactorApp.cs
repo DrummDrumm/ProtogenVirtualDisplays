@@ -52,7 +52,7 @@ internal static class ReactorApp
         public readonly List<int> Lamps = new List<int>();
     }
 
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
     private static readonly Stopwatch clock = Stopwatch.StartNew();
     public static double Now => clock.Elapsed.TotalSeconds;
 

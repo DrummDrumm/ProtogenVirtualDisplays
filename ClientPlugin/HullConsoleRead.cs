@@ -15,7 +15,7 @@ namespace ProtogenVirtualDisplays;
 /// </summary>
 internal static partial class HullConsole
 {
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
     private static readonly string[] GunShort = { "PDC", "RAIL", "TORP", "GUN" };
     private static readonly string[] LaserText = { "IDLE", "ROTATING", "SEARCHING", "CONNECTING", "LINK ESTABLISHED", "OUT OF RANGE" };
 

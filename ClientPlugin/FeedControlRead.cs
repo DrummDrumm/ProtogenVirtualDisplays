@@ -13,7 +13,7 @@ namespace ProtogenVirtualDisplays;
 /// </summary>
 internal static partial class FeedControl
 {
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
     private static readonly List<Vector3I> cells = new List<Vector3I>();
 
     public static Data Read(MyCubeGrid grid)

@@ -91,7 +91,7 @@ internal static class DeskCamera
 
     // ------------------------------------------------------------------ camera groups
 
-    private static readonly Dictionary<string, (double At, List<MyCameraBlock> Cameras)> groupCache = new Dictionary<string, (double, List<MyCameraBlock>)>();
+    internal static readonly Dictionary<string, (double At, List<MyCameraBlock> Cameras)> groupCache = new Dictionary<string, (double, List<MyCameraBlock>)>();
     /// <summary>The camera each group screen shows, per seat and screen (this session only).</summary>
     private static readonly Dictionary<(long Seat, int Slot, string Group), long> selected = new Dictionary<(long, int, string), long>();
     /// <summary>The group each camera groups screen is on.</summary>
@@ -575,7 +575,7 @@ internal static class DeskCamera
         public bool Ready;
     }
 
-    private static readonly Feed[] feeds = Enumerable.Range(0, Desk.Slots).Select(_ => new Feed()).ToArray();
+    private static readonly Feed[] feeds = Enumerable.Range(0, Desk.AllSlots).Select(_ => new Feed()).ToArray();
     private static int idleFrames;
 
     private static long mainSize;

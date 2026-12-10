@@ -8,7 +8,7 @@ namespace ProtogenVirtualDisplays;
 /// <summary>Reading the master control screen: the drive and power numbers (cached there), a trace sample every second.</summary>
 internal static partial class MasterControl
 {
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
 
     public static Data Read(MyCubeGrid grid)
     {

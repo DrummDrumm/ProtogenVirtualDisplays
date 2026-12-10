@@ -18,21 +18,22 @@ namespace ProtogenVirtualDisplays;
 /// <summary>
 /// The settings window: Pulsar's Config button for the plugin, or Ctrl+Alt+V in game. Changes apply at once and are
 /// written to VirtualDisplays.ini when it closes. Laid out like the other Protogen Systems plugins' windows: tabs across
-/// the top (General, Screens, Layout, Help), Defaults and Close at the bottom.
+/// the top (General, Screens, HUD, Help), Defaults and Close at the bottom. The Screens tab is in VdSettingsDesk.cs, the HUD
+/// tab in VdSettingsHud.cs; both are laid out the same way.
 ///
-/// Screens and Layout change one seat at a time (picked at the top: any cockpit or seat on your ship, or the default
-/// desk every seat starts with). Layout has a preview of the seat's screens on the grid round your eyes: drag a screen to
+/// Screens changes one seat at a time (picked at the top: any cockpit or seat on your ship, or the default desk every seat
+/// starts with), with a preview of the seat's screens on the grid round your eyes: click a screen to pick it, drag it to
 /// move it, drag its corner (or turn the mouse wheel) to resize it; screens snap to the grid and never overlap.
 /// </summary>
-internal sealed class VdSettingsScreen : MyGuiScreenBase
+internal sealed partial class VdSettingsScreen : MyGuiScreenBase
 {
     private const float RowH = 0.044f, W = 0.94f, H = 0.94f;
     /// <summary>The window's background never goes more see-through than this, whatever the game's UI opacity is.</summary>
     private const float MinBackground = 0.95f;
     private static readonly Vector4 Tint = new Vector4(0.02f, 0.03f, 0.05f, 0.82f);
     private static readonly Vector4 Gold = new Vector4(1f, 0.75f, 0.35f, 1);
-    private static readonly string[] Pages = { "General", "Screens", "Layout", "Help" };
-    private const int HelpPage = 3, LayoutPage = 2;
+    private static readonly string[] Pages = { "General", "Screens", "HUD", "Help" };
+    private const int HelpPage = 3, LayoutPage = 1;
     private static VdSettingsScreen open;
     private float y, labelX, controlX, controlW, columnTop;
     private int columnStart;
@@ -94,6 +95,9 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         capturing = null;
         preview = null;
         dragging = resizing = false;
+        hudPreview = null;
+        hudDragging = hudResizing = false;
+        profileName = null;
         var caption = AddCaption("Protogen Systems - Virtual Displays");
         float top = caption.Position.Y + caption.Size.Y / 2 + 0.02f;
 
@@ -104,7 +108,9 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             int p = i;
             var tab = new MyGuiControlButton(new Vector2(-W / 2 + 0.03f + tabW * i + tabW / 2, top), text: new StringBuilder(Pages[i]),
                 originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_TOP, onButtonClick: b => Guard(() => { page = p; RecreateControls(false); }))
-                { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(tabW - 0.006f, 0.04f), Checked = i == page };
+                { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(tabW - 0.006f, 0.04f), Checked = i == page,
+                  // not focusable: the first tab kept the focus highlight whichever page was open
+                  CanHaveFocus = false };
             Controls.Add(tab);
             if (i == page)
                 Controls.Add(new MyGuiControlPanel(new Vector2(tab.Position.X, top + 0.04f), new Vector2(tabW - 0.006f, 0.005f), Gold,
@@ -116,8 +122,8 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         {
             switch (page)
             {
-                case 1: ScreensPage(top); break;
-                case LayoutPage: LayoutPageControls(top); break;
+                case LayoutPage: DeskPage(top); break;
+                case HudPage: HudPageControls(top); break;
                 case HelpPage: HelpPageControls(top); break;
                 default: GeneralPage(top); break;
             }
@@ -135,7 +141,8 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM, onButtonClick: b => CloseScreen())
             { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(0.15f, 0.042f) });
         string foot = note ?? (page == LayoutPage
-            ? "Drag a screen to move it, its corner or the wheel to resize it, arrows to nudge. Screens snap and never overlap."
+            ? "Click a screen to pick it, drag to move it, its corner or the wheel to resize it, arrows to nudge. Screens snap and never overlap."
+            : page == HudPage ? "Click a panel to pick it, drag to move it, its corner or the wheel to resize it, arrows to nudge. Tick boxes show or hide each one."
             : "Changes apply at once. Ctrl+Alt+V opens this window in game.");
         note = null;
         Controls.Add(new MyGuiControlLabel(new Vector2(0, bottom - 0.052f), text: foot,
@@ -183,48 +190,15 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         Status("Docking Solutions", DockingLink.Ready ? "Loaded: Docking Assist, dock camera" : "Not loaded (no dock apps)");
         Status("Target View", TargetViewLink.Present ? "Loaded: target camera" : "Not seen yet");
         Status("Camera Overlays", VdApi.CameraOverlay != null ? "Loaded: overlay on camera screens" : "Not loaded (plain frame)");
-        bool map = VdApi.Providers.Any(p => p.Name == "SDX2 System Map"), dc = VdApi.Providers.Any(p => p.Name == "Protogen Systems Damage Control");
-        Status("SDX2 System Map", map ? "Loaded: map, route, route info" : "Not loaded (no map apps)");
+        const string MapName = "SDX2 System Map", RouteName = "Protogen Systems Map Companion Route Planner";
+        bool map = VdApi.Providers.Any(p => p.Name == MapName), route = VdApi.Providers.Any(p => p.Name == RouteName),
+            dc = VdApi.Providers.Any(p => p.Name == "Protogen Systems Damage Control");
+        Status("SDX2 System Map", map ? "Loaded: system map" : "Not loaded (no map app)");
+        Status("Route Planner", route ? "Loaded: route info" : "Not loaded (no route app)");
         Status("Damage Control", dc ? "Loaded: hull, log, views 1-4" : "Not loaded (no damage apps)");
-        var others = VdApi.Providers.Select(p => p.Name).Where(n => n != "SDX2 System Map" && n != "Protogen Systems Damage Control").ToList();
+        var others = VdApi.Providers.Select(p => p.Name).Where(n => n != MapName && n != RouteName && n != "Protogen Systems Damage Control").ToList();
         Status("Other app plugins", others.Count > 0 ? Short(string.Join(", ", others), 34) : "None");
         Note("Screens and Layout set each seat's own screens.");
-        EndColumn();
-    }
-
-    private void ScreensPage(float top)
-    {
-        var seat = Target(out var seats);
-        var d = Desk.DeskFor(seat);
-        Column(-0.44f, -0.22f, 0.23f, top);
-        Section("SEAT");
-        SeatPicker(seats, seat);
-        if (seat != null)
-        {
-            Check("Screens on in this seat", "On: the screens come up whenever you sit here in first person (the on / off key, the toolbar action, /vd on).",
-                d.On, v => Desk.Change(seat, x => x.On = v));
-            Slider("Distance in this seat", Math.Max(Desk.MinDistance, Math.Min(Desk.MaxDistance, d.DistanceOrDefault)), Desk.MinDistance, Desk.MaxDistance,
-                v => Desk.Change(seat, x => x.Distance = Round(v, 0.05f)), v => Round(v, 0.05f).ToString("0.00", CultureInfo.InvariantCulture) + " m",
-                "How far this seat's screens hang from your eyes. Lower it if a cockpit's walls or windows cover them.");
-            Slider("Background", d.Opacity, 0, 100, v => Desk.Change(seat, x => x.Opacity = (int)(Math.Round(v / 5) * 5)),
-                v => { int o = (int)(Math.Round(v / 5) * 5); return o == 0 ? "None" : o + "%"; },
-                "How solid the screens' backgrounds are: 100% like a real screen, 0% for none (the apps float).");
-            OwnRow(seat);
-        }
-        else
-            Note("Every seat starts with this desk until you change it.");
-        EndColumn();
-
-        Column(0.045f, 0.145f, 0.3f, top);
-        Section("APPS (" + d.Count + (d.Count == 1 ? " SCREEN)" : " SCREENS)"));
-        var apps = Desk.Apps(seat);
-        for (int i = 0; i < d.Count; i++)
-        {
-            int slot = i;
-            AppRow("Screen " + (i + 1), apps, d.Apps[i], key => Desk.SetApp(seat, slot, key));
-        }
-        Note("Add, remove and place screens on the Layout tab.");
-        if (seat == null) Note("Cameras and [VD] tags: pick a seat on your ship.");
         EndColumn();
     }
 
@@ -261,73 +235,6 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
     private RectangleF boxPx;
     private float cellPx;
     private readonly VdCanvas canvas = new VdCanvas();
-
-    private void LayoutPageControls(float top)
-    {
-        var seat = Target(out var seats);
-        var d = Desk.DeskFor(seat);
-        editSeat = seat;
-        work = d.Layout.ToList();
-        workApps = d.Apps.ToList();
-        appNames = Desk.Apps(seat).ToDictionary(a => a.Key, a => a.Label, StringComparer.OrdinalIgnoreCase);
-        if (selected >= work.Count) selected = work.Count - 1;
-
-        // the seat picker over the preview
-        Column(-0.44f, -0.3f, 0.3f, top);
-        SeatPicker(seats, seat);
-        float boxTop = y - 0.006f, boxH = H / 2 - 0.1f - boxTop;
-        preview = new Vector4(-0.44f, boxTop, 0.52f, boxH);
-
-        // the picked screen
-        Column(0.11f, 0.2f, 0.24f, top);
-        if (selected >= 0 && selected < work.Count)
-        {
-            var p = work[selected];
-            Section("SCREEN " + (selected + 1));
-            int slot = selected;
-            AppRow("App", Desk.Apps(seat), workApps[slot], key => { Desk.SetApp(seat, slot, key); RecreateControls(false); }, wide: true);
-            var shapes = new[] { ScreenShape.Square, ScreenShape.Wide, ScreenShape.Classic };
-            Combo("Shape", "The game's own LCD shapes: Square like the LCD Panel, Wide like the Wide LCD, and 4:3 like the camera feeds. " +
-                "Apps and scripts made for those screens fit without stretching.",
-                shapes.Select(DeskLayout.ShapeName).ToList(), Array.IndexOf(shapes, p.Shape), i => Reshape(shapes[i]));
-            Label("Size", "Each step adds one size unit (3 grid cells high).");
-            Controls.Add(new MyGuiControlLabel(new Vector2(controlX, y), text: "Step " + p.K + " of " + DeskLayout.MaxK + ", " + p.AngleW.ToString("0") + "° wide",
-                textScale: 0.7f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER) { ColorMask = new Vector4(0.8f, 0.8f, 0.8f, 1) });
-            y += RowH * 0.8f;
-            HalfButtons("Smaller", "One size step smaller (mouse wheel down).", () => Resize(-1),
-                        "Bigger", "One size step bigger, if there's room (mouse wheel up).", () => Resize(1));
-            Label("Where", null);
-            Controls.Add(new MyGuiControlLabel(new Vector2(controlX, y), text: DeskLayout.Where(p), textScale: 0.7f,
-                originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER) { ColorMask = new Vector4(0.8f, 0.8f, 0.8f, 1) });
-            y += RowH * 0.8f;
-            Button("Remove screen", work.Count > 1 ? "Takes this screen away; the ones after it move up a number, with their apps." : "A seat keeps at least one screen.", () =>
-            {
-                if (work.Count <= 1) { note = "A seat keeps at least one screen."; RecreateControls(false); return; }
-                Desk.Change(seat, x => x.Remove(slot));
-                selected = Math.Max(0, slot - 1);
-                RecreateControls(false);
-            }, labelled: false);
-            y += RowH;
-        }
-        Section("LAYOUT");
-        Button("Add screen", work.Count < Desk.Slots ? "A new 4:3 screen wherever there's room, as near straight ahead as it can go." : "Up to " + Desk.Slots + " screens.", () =>
-        {
-            if (work.Count >= Desk.Slots) { note = "A seat has up to " + Desk.Slots + " screens."; RecreateControls(false); return; }
-            var place = DeskLayout.FreePlace(work, 3, ScreenShape.Classic) ?? DeskLayout.FreePlace(work, 2, ScreenShape.Classic) ?? DeskLayout.FreePlace(work, 1, ScreenShape.Square);
-            if (place == null) { note = "No room left on the grid: make a screen smaller first."; RecreateControls(false); return; }
-            work.Add(place.Value);
-            Save();
-            selected = work.Count - 1;
-            RecreateControls(false);
-        }, labelled: false);
-        y += RowH;
-        HalfButtons("Sides", "Ready-made: left, right, far left, far right, overhead, low centre, keeping the forward view clear.", () =>
-            { Desk.Change(seat, x => x.UsePreset(false)); RecreateControls(false); },
-            "Centre", "Ready-made: a row straight ahead (two rows of three for six).", () =>
-            { Desk.Change(seat, x => x.UsePreset(true)); RecreateControls(false); });
-        if (seat != null) OwnRow(seat);
-        EndColumn();
-    }
 
     /// <summary>Saves the layout being edited for the seat picked.</summary>
     private void Save()
@@ -477,6 +384,11 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             try { DrawPreview(pv); }
             catch (Exception e) { preview = null; Plugin.Log.Throttled("layout preview failed: " + e.Message); }
         }
+        if (hudPreview is Vector4 hv && hudWork != null)
+        {
+            try { DrawHudPreview(hv); }
+            catch (Exception e) { hudPreview = null; Plugin.Log.Throttled("HUD preview failed: " + e.Message); }
+        }
         return true;
     }
 
@@ -521,9 +433,9 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         for (int i = 0; i < work.Count; i++)
         {
             var p = work[i];
-            bool sel = i == selected;
+            bool sel = i == selected, off = (workHidden & (1 << i)) != 0;
             float x = ox + (p.X - DeskLayout.MinX) * cell, yy = oy + (p.Y - DeskLayout.MinY) * cell, w = p.CellsW * cell, h = p.CellsH * cell;
-            c.Rect(x, yy, w, h, sel ? new Color(70, 52, 20, 235) : new Color(34, 40, 48, 235));
+            c.Rect(x, yy, w, h, sel ? new Color(70, 52, 20, off ? 140 : 235) : new Color(34, 40, 48, off ? 120 : 235));
             var edge = sel ? new Color(255, 191, 90) : new Color(150, 160, 170, 200);
             float e = sel ? line * 2 : line;
             c.Rect(x, yy, w, e, edge); c.Rect(x, yy + h - e, w, e, edge); c.Rect(x, yy, e, h, edge); c.Rect(x + w - e, yy, e, h, edge);
@@ -531,6 +443,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             c.Text((i + 1).ToString(), x + w / 2, yy + h / 2 - px * 1.1f, px * 1.2f, sel ? new Color(255, 210, 140) : new Color(220, 225, 230), ProtogenVirtualDisplays.Align.Center, false);
             string app = i < workApps.Count ? workApps[i] : "";
             string name = app.Length == 0 ? "no app" : appNames != null && appNames.TryGetValue(app, out var n) ? n : app;
+            if (off) name += " (off)";
             int chars = Math.Max(4, (int)(w / (px * 0.42f)));
             int dash = name.IndexOf(" - ", StringComparison.Ordinal);
             if (dash > 0 && dash <= 10)
@@ -675,10 +588,14 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             return;
         }
         bool used = false;
-        try { used = LayoutInput(); }
-        catch (Exception e) { dragging = resizing = false; Plugin.Log.Throttled("layout editor failed: " + e.Message); }
+        try { used = LayoutInput() || HudInput(); }
+        catch (Exception e) { dragging = resizing = hudDragging = hudResizing = false; Plugin.Log.Throttled("layout editor failed: " + e.Message); }
         if (used) return;
+        // the game focuses the first control the first time a page is handled (each RecreateControls), which drew the seat
+        // list or the first tick box as picked; nothing is focused until it's clicked
+        bool first = !FirstUpdateServed;
         base.HandleInput(receivedFocusInThisUpdate);
+        if (first && FocusedControl != null && !(FocusedControl is MyGuiControlTextbox)) FocusedControl = null;
     }
 
     // ------------------------------------------------------------------ help
@@ -846,7 +763,8 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
             y += RowH * 0.75f;
             cx = labelX + 0.01f; cw = controlX + controlW - cx;
         }
-        var c = new MyGuiControlCombobox(new Vector2(cx, y), new Vector2(cw, 0.04f), toolTip: tip, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER,
+        // the tip is on the label only: on the box it covered the open list's first entry
+        var c = new MyGuiControlCombobox(new Vector2(cx, y), new Vector2(cw, 0.04f), toolTip: null, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER,
             isAutoscaleEnabled: fit, minTextScale: 0.55f);
         for (int i = 0; i < items.Count; i++) c.AddItem(i, items[i], sort: false);
         c.SelectItemByKey(Math.Max(0, selectedItem), sendEvent: false);
@@ -876,8 +794,7 @@ internal sealed class VdSettingsScreen : MyGuiScreenBase
         switch (key.ToLowerInvariant())
         {
             case "map.preview": return "MAP - System map";
-            case "map.route": return "MAP - Route";
-            case "map.info": return "MAP - Route info";
+            case "route.info": return "ROUTE - Route info";
             case "dc.hull": return "DMG - Hull";
             case "dc.log": return "DMG - Damage log";
         }

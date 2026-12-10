@@ -20,11 +20,11 @@ namespace ProtogenVirtualDisplays;
 /// </summary>
 internal static partial class Services
 {
-    private sealed class Prev { public double At = -100; public readonly float[] V = new float[6]; }
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
-    private static readonly Dictionary<long, Prev> prevs = new Dictionary<long, Prev>();
-    private static readonly Dictionary<long, List<float>> hist = new Dictionary<long, List<float>>();
-    private static readonly Dictionary<(long, int), List<float>> totals = new Dictionary<(long, int), List<float>>();
+    internal sealed class Prev { public double At = -100; public readonly float[] V = new float[6]; }
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Prev> prevs = new Dictionary<long, Prev>();
+    internal static readonly Dictionary<long, List<float>> hist = new Dictionary<long, List<float>>();
+    internal static readonly Dictionary<(long, int), List<float>> totals = new Dictionary<(long, int), List<float>>();
 
     public static Data Read(MyCubeGrid grid)
     {

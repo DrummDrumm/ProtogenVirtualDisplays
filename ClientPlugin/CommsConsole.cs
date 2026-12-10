@@ -87,7 +87,7 @@ internal static class CommsConsole
         public bool PopBad;
     }
 
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
 
     public static Data Read(MyCubeGrid grid)
     {
@@ -226,7 +226,7 @@ internal static class CommsConsole
         r == MyRelationsBetweenPlayerAndBlock.Owner || r == MyRelationsBetweenPlayerAndBlock.FactionShare || r == MyRelationsBetweenPlayerAndBlock.Friends ? 0 :
         r == MyRelationsBetweenPlayerAndBlock.Enemies ? 2 : 1;
 
-    private static readonly HashSet<MyDataBroadcaster> heard = new HashSet<MyDataBroadcaster>();
+    internal static readonly HashSet<MyDataBroadcaster> heard = new HashSet<MyDataBroadcaster>();
 
     private static void Signals(Data d, MyCubeGrid grid, double now)
     {

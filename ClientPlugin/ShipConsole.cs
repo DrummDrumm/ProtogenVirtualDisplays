@@ -58,7 +58,7 @@ internal static class ShipConsole
         public double Phase, PhaseAt = -1;
     }
 
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
 
     /// <summary>The seat, or the grid's controller to take forward from: the main cockpit, one in use, any; else the screen's block.</summary>
     public static MyCubeBlock Forward(Data d, MyCubeBlock screen)

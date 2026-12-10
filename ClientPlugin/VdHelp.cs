@@ -13,24 +13,37 @@ internal static class VdHelp
 
         ("EVERY SEAT ITS OWN",
             "Each cockpit, seat and remote control keeps its own screens: the apps, the layout, the distance and the background. Desk 1, Cockpit 1 and Cockpit 2 can all differ.\n" +
-            "- Seat (at the top of the Screens and Layout tabs) picks the seat you change: any seat on your ship, and on anything joined to it by rotors, pistons or hinges. The one you sit in comes first.\n" +
+            "- Seat (at the top of the Screens tab) picks the seat you change: any seat on your ship, and on anything joined to it by rotors, pistons or hinges. The one you sit in comes first.\n" +
             "- Seats not set yet (default): the desk every seat shows until you change something in it. Changing a seat copies the default desk to it first.\n" +
             "- Use the default desk forgets a seat's own screens, so it shows the default desk again.\n" +
             "- The seat's terminal has the same under Virtual Screens (after the game's LCD settings): highlight a screen, set Content to Apps, click the app."),
 
         ("PICKING WHAT EACH SCREEN SHOWS",
-            "Screens tab: one app per screen, plus On in this seat, Distance in this seat and Background.\n" +
+            "Screens tab: click a screen in the preview, then pick its App on the right. Distance and Background are under Layout.\n" +
             "- Background: 100% is solid like a real screen; lower lets the cockpit show through; 0% lets the apps float. It's the same on every screen: the console-style apps (Weapons, Comms, Drives, Reactor and the like) keep their own colour at that opacity.\n" +
             "- Camera blocks and groups are listed for a seat on your ship, not for the default desk."),
 
-        ("THE LAYOUT TAB",
-            "The preview shows the seat's screens on a grid round your eyes. The orange cross is straight ahead; the blue box is what you see without turning your head.\n" +
+        ("THE SCREENS TAB",
+            "The preview shows the seat's screens on a grid round your eyes. The orange cross is straight ahead; the blue box is what you see without turning your head. It works like the HUD tab.\n" +
+            "- Click a screen to pick it; its app, shape and size are on the right. The tick box beside each screen under the preview shows or hides it (its app and place are kept; /vd screen <n> on | off).\n" +
             "- Drag a screen to move it. It snaps to the grid and stops against other screens, so screens can sit flush but never overlap.\n" +
             "- Drag the picked screen's corner (the gold square), or turn the mouse wheel over the preview, to make it bigger or smaller. The arrow keys nudge it one cell.\n" +
             "- Shape: Square 1:1 (like the LCD Panel), Wide 2:1 (like the Wide LCD) or 4:3 (like the camera feeds). Apps and screen scripts made for those shapes fit without stretching.\n" +
-            "- Add screen puts a new 4:3 screen wherever there's room, as near straight ahead as it can go (up to 12). Remove screen takes the picked one away.\n" +
+            "- Add screen puts a new 4:3 screen wherever there's room, as near straight ahead as it can go (up to 12). Remove takes the picked one away.\n" +
+            "- Copy the HUD replaces the screens with the HUD panels, hung where they show on your display when you look straight ahead.\n" +
+            "- Profiles: type a name and Save to keep the seat's screens (places, apps, which are off, distance, background); Load puts a saved setup on any seat. /vd profile <name>.\n" +
             "- Sides and Centre are ready-made layouts. Sides: left, right, far left, far right, overhead, low centre, keeping the forward view clear. Centre: a row straight ahead (two rows of three for six).\n" +
             "- A grid cell is 3°, so a screen's size is the angle it covers: it looks the same size at any distance."),
+
+        ("THE HUD TAB",
+            "HUD panels are apps drawn flat on your HUD, apart from the seat's virtual screens: they show whenever you sit in a seat, in first or third person, with or without the virtual screens.\n" +
+            "- Laid out like the Screens tab. HUD panels on switches them all; the tick box beside each panel under the preview shows or hides that one.\n" +
+            "- The preview is your display: click a panel to pick it, drag a panel to move it, drag its corner (the gold square) or turn the mouse wheel to resize it, arrow keys nudge it. Panels can sit anywhere, over each other too.\n" +
+            "- Add panel puts a new 4:3 panel at the left edge (up to 8). Copy the desk replaces the panels with the virtual screens of the seat picked on the Screens tab, placed where they are when you look straight ahead.\n" +
+            "- Profiles: type a name and Save to keep the panels as they are; Load puts a saved setup back. Saving with an existing name saves over it. /vd hud next steps through them.\n" +
+            "- The game's own HUD (toolbar, status plates, chat) shows in the preview in grey, and other plugins' HUD parts in blue with their names, so you can keep your panels clear of them. Faint means hidden right now; dashed means it only comes up for a while (a picture-in-picture). Drag another plugin's outline, or its corner, to move or resize it there (for plugins that allow it); the game's own HUD can't be moved.\n" +
+            "- In a seat, each panel in the preview shows its app as it looks on the HUD (camera pictures show only in game).\n" +
+            "- The same panels show in every seat. Background sets how solid they are."),
 
         ("THE APPS",
             "- SHIP, POWER, DRIVES, WEAPONS, NAV, AVIONICS, COCKPIT, SERVICES: the built-in ship apps, grouped by what they show, for the ship you sit in (and anything on it by rotors and pistons). " +
@@ -49,7 +62,7 @@ internal static class VdHelp
             "(left: next camera, right: the one before). The mouse wheel over a camera's screen zooms its picture (up: in). Let go to return to the game.\n" +
             "- CAM - Target camera: the Target View plugin's picture of your locked target, on this screen. It's on your HUD while you zoom it or aim in it.\n" +
             "- DOCK - Docking Assist and CAM - Dock camera: need the Docking Solutions plugin.\n" +
-            "- MAP - System map, Route, Route info: need the SDX2 System Map plugin.\n" +
+            "- MAP - System map: needs the SDX2 System Map plugin. ROUTE - Route info: needs its Route Planner.\n" +
             "- DMG - Hull, Damage log, View 1-4: need the Damage Control plugin (it sets the views' sides in its own settings).\n" +
             "- Other plugins and mods can add their own apps. One that isn't loaded shows \"(not loaded)\" here and a note on its screen."),
 
@@ -80,7 +93,7 @@ internal static class VdHelp
             "- Docking Solutions: the dock apps, and the screens step aside while its full-screen dock camera is up.\n" +
             "- Target View: its picture shows on the screen while it's in view, and is back in its usual spot when the screens go.\n" +
             "- Camera Overlays: its overlay (frame, range, crosshair and camera details, as set in its own settings) replaces the plain frame on camera screens.\n" +
-            "- SDX2 System Map: the map, route and route info apps.\n" +
+            "- SDX2 System Map: the system map app. Its Route Planner: the route info app.\n" +
             "- Damage Control: the hull, damage log and view apps.\n" +
             "- Other plugins: apps and a colour theme through the API."),
 
@@ -94,13 +107,15 @@ internal static class VdHelp
         ("KEYS AND COMMANDS",
             "Ctrl+Alt+V: this window.   Ctrl+Shift+D (or your key): screens on / off in this seat.   Alt: free look.\n" +
             "/vd   /vd on | off   /vd key <key> | none   /vd distance <m>\n" +
-            "/vd camfps <n>   /vd camres <px>   /vd dockfeed on | off   /vd hidehud on | off   /vd chat on | off   /vd reload"),
+            "/vd camfps <n>   /vd camres <px>   /vd dockfeed on | off   /vd hidehud on | off   /vd chat on | off   /vd reload\n" +
+            "/vd screen <n> on | off   /vd profile <name> | save <name> | delete <name>   /vd profiles\n" +
+            "/vd hud   /vd hud on | off   /vd hud next   /vd hud <profile>   /vd hud save | delete <name>   /vd hud profiles   /vd hud panel <n> on | off"),
 
         ("IF SOMETHING'S WRONG",
             "- Nothing shows: you're in third person, the seat is a cryo pod, or the screens are off for this seat (the key, or On in this seat on the Screens tab).\n" +
             "- \"None set for this seat\": every screen is set to None; pick apps on the Screens tab.\n" +
             "- A camera screen says off, gone or not yours: the camera block is off, removed or not shared with you.\n" +
-            "- A screen is missing or cut off: a cockpit wall or window is in front of it. Lower the distance in this seat, or move it on the Layout tab.\n" +
+            "- A screen is missing or cut off: a cockpit wall or window is in front of it. Lower the distance in this seat, or move it on the Screens tab.\n" +
             "- Frame rate drops with camera screens: lower Pictures a second or Picture sharpness.\n" +
             "- The settings file is Storage\\ProtogenVirtualDisplays\\VirtualDisplays.ini in the game's AppData folder."),
     };

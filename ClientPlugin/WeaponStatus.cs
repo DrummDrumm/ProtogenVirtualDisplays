@@ -96,7 +96,7 @@ internal static class WeaponStatus
         return 3;
     }
 
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
     private static bool failed;
 
     public static Data Read(MyCubeGrid grid)

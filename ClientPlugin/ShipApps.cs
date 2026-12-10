@@ -90,7 +90,7 @@ internal static class ShipApps
 
     // ------------------------------------------------------------------ reading the ship
 
-    private sealed class Ship
+    internal sealed class Ship
     {
         public long Grid;
         public double ListsAt = -100, ReadAt = -100;
@@ -119,7 +119,7 @@ internal static class ShipApps
         public DriveStatus.Data D;
     }
 
-    private static readonly Dictionary<long, Ship> ships = new Dictionary<long, Ship>();
+    internal static readonly Dictionary<long, Ship> ships = new Dictionary<long, Ship>();
     private static readonly Stopwatch clock = Stopwatch.StartNew();
     private static double Now => clock.Elapsed.TotalSeconds;
     private static readonly MyDefinitionId OxygenId = MyDefinitionId.Parse("MyObjectBuilder_GasProperties/Oxygen");

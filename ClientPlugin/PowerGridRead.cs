@@ -12,14 +12,14 @@ namespace ProtogenVirtualDisplays;
 /// <summary>Reading the power distribution screen's numbers: the block list every 5 s, the sums every second.</summary>
 internal static partial class PowerGrid
 {
-    private sealed class Cache
+    internal sealed class Cache
     {
         public readonly Data D = new Data();
         /// <summary>The ship's blocks, shared with the other screens (see ShipBlocks).</summary>
         public List<MyCubeBlock> Blocks = new List<MyCubeBlock>();
     }
 
-    private static readonly Dictionary<long, Cache> ships = new Dictionary<long, Cache>();
+    internal static readonly Dictionary<long, Cache> ships = new Dictionary<long, Cache>();
     private static readonly List<Vector3I> cells = new List<Vector3I>();
 
     /// <summary>The picture area's shape on the screen (width / height).</summary>

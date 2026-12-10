@@ -17,8 +17,8 @@ namespace ProtogenVirtualDisplays;
 /// </summary>
 internal static partial class Avionics
 {
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
-    private static readonly Dictionary<long, (double Dist, double At)> lastDist = new Dictionary<long, (double, double)>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, (double Dist, double At)> lastDist = new Dictionary<long, (double, double)>();
 
     public static Data Read(MyCubeGrid grid, MyCubeBlock seat = null)
     {

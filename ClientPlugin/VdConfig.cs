@@ -17,6 +17,10 @@ internal sealed class VdSettings
     public string Apps = "dock.view,cam.dock,targetview.pip";
     /// <summary>The default layout (seats not set yet): "x.y.k.s" per screen, see DeskLayout. Empty: the Sides one.</summary>
     public string Layout = "";
+    /// <summary>The default desk's screens switched off one by one (bit i = screen i).</summary>
+    public int Hidden;
+    /// <summary>Saved virtual screen setups ("name~desk", '^' between; the desk as Desk.FormatOne writes it).</summary>
+    public string DeskProfiles = "";
     /// <summary>Each seat's own desk: "id:count:c|s:app,app,...:distance:on:opacity", space separated.</summary>
     public string Seats = "";
     /// <summary>How far the screens hang from your eyes, and how wide they are (metres).</summary>
@@ -31,6 +35,13 @@ internal sealed class VdSettings
     public bool HideWithGameHud;
     /// <summary>The Comms screen also shows chat that a chat filter plugin hid from the game's chat. Off by default.</summary>
     public bool ShowFilteredChat;
+    /// <summary>The HUD panels are drawn (whenever you sit in a seat), and the panels themselves: see Hud.Format.</summary>
+    public bool HudOn;
+    public string Hud = "";
+    /// <summary>Saved HUD setups ("name~panels", '^' between) and the one loaded or saved last.</summary>
+    public string HudProfiles = "", HudProfile = "";
+    /// <summary>The HUD panels' background, 0 (none) to 100 (opaque) %.</summary>
+    public int HudOpacity = 80;
 
     public VdSettings Copy() => (VdSettings)MemberwiseClone();
 }
@@ -87,11 +98,11 @@ internal static class VdConfig
         Save();
     }
 
-    /// <summary>Every setting back to its default; each seat's own screens are kept.</summary>
+    /// <summary>Every setting back to its default; each seat's own screens and the HUD (panels and profiles) are kept.</summary>
     public static void ResetDefaults()
     {
-        string seats = Current.Seats;
-        current = new VdSettings { Seats = seats };
+        var c = Current;
+        current = new VdSettings { Seats = c.Seats, DeskProfiles = c.DeskProfiles, HudOn = c.HudOn, Hud = c.Hud, HudProfiles = c.HudProfiles, HudProfile = c.HudProfile, HudOpacity = c.HudOpacity };
         Version++;
         Save();
     }
@@ -120,6 +131,8 @@ internal static class VdConfig
             W(sb, "CursorKeys", s.CursorKeys);
             W(sb, "Apps", s.Apps);
             W(sb, "Layout", s.Layout);
+            W(sb, "Hidden", s.Hidden.ToString(CultureInfo.InvariantCulture));
+            W(sb, "DeskProfiles", s.DeskProfiles);
             W(sb, "Seats", s.Seats);
             W(sb, "Distance", s.Distance.ToString("0.###", CultureInfo.InvariantCulture));
             W(sb, "Size", s.Size.ToString("0.###", CultureInfo.InvariantCulture));
@@ -129,6 +142,11 @@ internal static class VdConfig
             W(sb, "Upright", s.Upright ? "true" : "false");
             W(sb, "HideWithGameHud", s.HideWithGameHud ? "true" : "false");
             W(sb, "ShowFilteredChat", s.ShowFilteredChat ? "true" : "false");
+            W(sb, "HudOn", s.HudOn ? "true" : "false");
+            W(sb, "Hud", s.Hud);
+            W(sb, "HudOpacity", s.HudOpacity.ToString(CultureInfo.InvariantCulture));
+            W(sb, "HudProfile", s.HudProfile);
+            W(sb, "HudProfiles", s.HudProfiles);
             Directory.CreateDirectory(Folder);
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, sb.ToString());
@@ -157,6 +175,8 @@ internal static class VdConfig
                 case "cursorkeys": s.CursorKeys = v; break;
                 case "apps": s.Apps = v; break;
                 case "layout": s.Layout = v; break;
+                case "hidden": s.Hidden = (int)F(v, 0); break;
+                case "deskprofiles": s.DeskProfiles = v; break;
                 case "seats": s.Seats = v; break;
                 case "distance": s.Distance = Clamp(F(v, s.Distance), 0.4f, 2.5f); break;
                 case "size": s.Size = Clamp(F(v, s.Size), 0.1f, 1.2f); break;
@@ -166,6 +186,11 @@ internal static class VdConfig
                 case "upright": s.Upright = B(v, s.Upright); break;
                 case "hidewithgamehud": s.HideWithGameHud = B(v, s.HideWithGameHud); break;
                 case "showfilteredchat": s.ShowFilteredChat = B(v, s.ShowFilteredChat); break;
+                case "hudon": s.HudOn = B(v, s.HudOn); break;
+                case "hud": s.Hud = v; break;
+                case "hudopacity": s.HudOpacity = (int)Clamp(F(v, s.HudOpacity), 0, 100); break;
+                case "hudprofile": s.HudProfile = v; break;
+                case "hudprofiles": s.HudProfiles = v; break;
                 default: continue;
             }
             n++;

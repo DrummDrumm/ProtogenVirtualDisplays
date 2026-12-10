@@ -27,6 +27,8 @@ public class Plugin : IPlugin
         TargetViewLink.Init();
         VdCursor.Init();
         Desk.MakeMaterials();
+        Hud.LoadAreas();
+        Api.HudAreasVanilla.Load();
     }
 
     public void Update()
@@ -54,6 +56,7 @@ public class Plugin : IPlugin
         DeskCamera.Dispose();
         TargetViewLink.Dispose();
         VdCursor.Dispose();
+        Hud.UnloadAreas();
     }
 
     internal static class Log

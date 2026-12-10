@@ -30,7 +30,7 @@ internal static class ScriptScreens
     public static bool Is(string key) => key != null &&
         (key.StartsWith(ScreenPrefix, StringComparison.OrdinalIgnoreCase) || key.StartsWith(TextPrefix, StringComparison.OrdinalIgnoreCase));
 
-    private sealed class Entry
+    internal sealed class Entry
     {
         public string Key, Title;
         public MyTerminalBlock Block;
@@ -38,7 +38,7 @@ internal static class ScriptScreens
         public int Surface = -1;
     }
 
-    private static readonly Dictionary<long, (double At, List<Entry> List)> cache = new Dictionary<long, (double, List<Entry>)>();
+    internal static readonly Dictionary<long, (double At, List<Entry> List)> cache = new Dictionary<long, (double, List<Entry>)>();
 
     private static readonly AccessTools.FieldRef<MyTextPanelComponent, List<MySprite>> scriptLayers =
         AccessTools.FieldRefAccess<MyTextPanelComponent, List<MySprite>>("m_renderLayers");

@@ -78,7 +78,7 @@ internal static class DriveStatus
     }
 
     /// <summary>Main drive blocks of every ship read (for the other readers' "is it a drive" checks).</summary>
-    private static readonly HashSet<long> mainIds = new HashSet<long>();
+    internal static readonly HashSet<long> mainIds = new HashSet<long>();
 
     /// <summary>Whether a block is one of its ship's main drives (DriveStatus.Read on that ship first).</summary>
     internal static bool IsDrive(MyCubeBlock b) =>
@@ -128,7 +128,7 @@ internal static class DriveStatus
         return ("", name, size, double.NaN, 1);
     }
 
-    private static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
+    internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
 
     public static Data Read(MyCubeGrid grid)
     {

@@ -12,9 +12,9 @@ namespace ProtogenVirtualDisplays;
 /// </summary>
 internal static class ShipPicRead
 {
-    private sealed class Entry { public double At = -100; public ShipPic Pic; public string Why = ""; public int Cells = -1; }
+    internal sealed class Entry { public double At = -100; public ShipPic Pic; public string Why = ""; public int Cells = -1; }
 
-    private static readonly Dictionary<(long, string), Entry> cache = new Dictionary<(long, string), Entry>();
+    internal static readonly Dictionary<(long, string), Entry> cache = new Dictionary<(long, string), Entry>();
 
     public static ShipPic Get(MyCubeGrid grid, string key, float aspect, List<Vector3I> cells, out string why)
     {
