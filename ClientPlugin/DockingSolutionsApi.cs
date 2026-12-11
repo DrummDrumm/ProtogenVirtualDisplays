@@ -54,6 +54,8 @@ namespace ProtogenDocking.Api
         private Action<Dictionary<string, object>> setTheme;
         private Func<IMyCubeBlock, Vector3D> getOffset;
         private Action<IMyCubeBlock, Vector3D> setOffset;
+        private Func<bool> controlOn;
+        private Func<int, List<MyTuple<int, string, string, int, bool, DateTime>>> controlCalls;
 
         /// <summary>Starts listening and asks Docking Solutions for its API. onReady runs (on the game thread) once it arrives.</summary>
         public void Load(Action onReady = null)
@@ -99,6 +101,8 @@ namespace ProtogenDocking.Api
             Get(table, "SetTheme", out setTheme);
             Get(table, "GetOffset", out getOffset);
             Get(table, "SetOffset", out setOffset);
+            Get(table, "ControlOn", out controlOn);
+            Get(table, "ControlCalls", out controlCalls);
             bool first = !IsReady;
             IsReady = true;
             if (first && onReady != null) onReady();
@@ -184,5 +188,19 @@ namespace ProtogenDocking.Api
 
         /// <summary>Moves (and saves) a connector's dock camera spot: X forward -2..20, Y up and Z right -10..10 metres.</summary>
         public void SetOffset(IMyCubeBlock connector, Vector3D offset) { if (setOffset != null) setOffset(connector, offset); }
+
+        /// <summary>Docking Control (the radio calls about your own docking) is turned on.</summary>
+        public bool ControlOn() { return controlOn != null && controlOn(); }
+
+        /// <summary>
+        /// Docking Control's calls numbered after "since" (0 = all it keeps, the last 40), oldest first: Item1 its number
+        /// (keep the highest and pass it next time), Item2 who said it ("Tycho Station Control", or the ship's name for
+        /// your own calls), Item3 the call, Item4 0 normal / 1 good (cleared, docked) / 2 warning (slow down, go around),
+        /// Item5 true when said by you, Item6 when (UTC). Flavour only: made on this PC, nothing is sent. Empty without it.
+        /// </summary>
+        public List<MyTuple<int, string, string, int, bool, DateTime>> ControlCalls(int since)
+        {
+            return controlCalls != null ? controlCalls(since) : new List<MyTuple<int, string, string, int, bool, DateTime>>();
+        }
     }
 }

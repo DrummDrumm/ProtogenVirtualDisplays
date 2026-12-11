@@ -56,6 +56,8 @@ internal static class CommsConsole
         public DateTime At;
         public string From = "", Text = "", Channel = "";
         public bool Out;
+        /// <summary>Docking Control calls: 1 good, 2 warning.</summary>
+        public int Level;
     }
 
     internal sealed class Line
@@ -305,6 +307,13 @@ internal static class CommsConsole
             foreach (var it in MyHud.Chat.Messages)
                 if (it != null && !string.IsNullOrEmpty(it.Message))
                     msgs.Add(new Msg { At = it.Timestamp.ToUniversalTime(), From = string.IsNullOrEmpty(it.Sender) ? "SERVER" : it.Sender, Text = it.Message, Channel = "GLOBAL", Out = it.Sender == myName && myName != "" });
+        // Docking Control's radio calls (Docking Solutions) on their own DOCK channel; with its "Panel + chat" setting the
+        // same call is in the chat too, so that copy goes
+        foreach (var c in DockingLink.ControlCalls())
+        {
+            msgs.RemoveAll(m => m.Channel != "DOCK" && m.Text == c.Text && string.Equals(m.From, c.From, StringComparison.OrdinalIgnoreCase));
+            msgs.Add(new Msg { At = c.At, From = c.From, Text = c.Text, Channel = "DOCK", Out = c.Pilot, Level = c.Level });
+        }
         msgs.Sort((a, b) => b.At.CompareTo(a.At));
         if (msgs.Count > 40) msgs.RemoveRange(40, msgs.Count - 40);
         // new since last read
@@ -316,14 +325,14 @@ internal static class CommsConsole
             if (!firstRead)
             {
                 Add(d, (m.Out ? "MSG sent [" : "MSG from " + Short(m.From, 16) + " [") + m.Channel + "]", m.Out ? 0 : 1);
-                if (!m.Out) Pop(d, "INCOMING MESSAGE", m.Channel, m.From, m.Text, false, now);
+                if (!m.Out) Pop(d, m.Channel == "DOCK" ? "DOCKING CONTROL" : "INCOMING MESSAGE", m.Channel, m.From, m.Text, false, now);
             }
         }
         if (msgs.Count > 0 && msgs[0].At > d.LastMsg) d.LastMsg = msgs[0].At;
         else if (firstRead) d.LastMsg = DateTime.UtcNow; // the game's chat history is stamped in UTC
         d.Chat.Clear(); d.Chat.AddRange(msgs);
         Array.Clear(d.ChanCount, 0, 3);
-        foreach (var m in msgs) d.ChanCount[m.Channel == "FACTION" ? 1 : m.Channel == "PRIVATE" ? 2 : 0]++;
+        foreach (var m in msgs) if (m.Channel != "DOCK") d.ChanCount[m.Channel == "FACTION" ? 1 : m.Channel == "PRIVATE" ? 2 : 0]++;
     }
 
     private static void Pop(Data d, string title, string type, string from, string text, bool bad, double now)
@@ -604,11 +613,11 @@ internal static class CommsConsole
         {
             var m = d.Chat[i];
             float ry = hy + 18 + i * 19;
-            var col = m.Out ? C : Wh;
+            var col = m.Out ? C : m.Channel == "DOCK" && m.Level == 2 ? Amb : m.Channel == "DOCK" && m.Level == 1 ? Grn : Wh;
             pen.Text(Short((m.Out ? "> " : "") + m.From.ToUpperInvariant(), fromCols), cFrom, ry, Row, col);
             pen.Text(m.At.ToLocalTime().ToString("HH:mm", ReactorApp.C), cTime, ry, Row, C);
             pen.Text(Short(m.Text.Replace('\n', ' '), msgCols), cMsg, ry, Row, col);
-            pen.Text(m.Channel, cCh, ry, Row, m.Channel == "FACTION" ? Grn : m.Channel == "PRIVATE" ? Amb : CM, Align.Right);
+            pen.Text(m.Channel, cCh, ry, Row, m.Channel == "FACTION" ? Grn : m.Channel == "PRIVATE" ? Amb : m.Channel == "DOCK" ? Btn : CM, Align.Right);
         }
         Scroll(pen, x1 - 4, hy + 16, rows, Math.Min(rows, d.Chat.Count), d.Chat.Count);
         float by = hy + 22 + rows * 19, cw = Math.Min(86, (w - 60) / 3 - 20);
