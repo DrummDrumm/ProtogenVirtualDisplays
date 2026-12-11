@@ -468,6 +468,9 @@ internal static class Desk
     /// </summary>
     public const int PreviewSlot = AllSlots;
 
+    /// <summary>Counts the HUD tab's preview frames: once per preview drawn, so each app is recorded again every 10th.</summary>
+    public static void NextPreviewFrame() => previewFrame++;
+
     /// <summary>
     /// Draws HUD panel k's app into a rect of the settings window's preview (screen pixels), as it looks on the HUD, scaled
     /// down. Camera pictures and Target View's picture aren't drawn there (the frame and its name are). False if there's
@@ -482,7 +485,6 @@ internal static class Desk
         int opacity = VdConfig.Current.HudOpacity;
         bool camera = DeskCamera.IsCamera(app) || app.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase);
         string camStatus = camera ? "Camera picture shows in game" : null;
-        previewFrame++;
         if (sl.App != app || sl.W != w || sl.H != h || sl.Opacity != opacity || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion
             || previewFrame - sl.RecordedFrame >= 10 || sl.RecordedFrame > previewFrame)
         {

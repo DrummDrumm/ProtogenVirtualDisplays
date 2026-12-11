@@ -41,6 +41,12 @@ internal sealed partial class VdSettingsScreen
     private bool extDragging, extResizing;
     private Vector4 extRect;
 
+    /// <summary>
+    /// The HUD tab's preview: the left column's full width (a little wider on this tab), and as tall as the window's
+    /// free space below it allows (it's the whole display, so it gets the room the desk's sketch doesn't need).
+    /// </summary>
+    private const float HudControlW = LeftControlW + 0.02f, HudPreviewW = LeftControlX + HudControlW - LeftLabelX, HudPreviewH = 0.41f;
+
     private void HudPageControls(float top)
     {
         var s = VdConfig.Current;
@@ -53,14 +59,14 @@ internal sealed partial class VdSettingsScreen
         if (hudSel >= hudWork.Count) hudSel = hudWork.Count - 1;
 
         // ---- the switch, the preview, each panel's switch
-        Column(LeftLabelX, LeftControlX, LeftControlW, top);
+        Column(LeftLabelX, LeftControlX, HudControlW, top);
         Check("HUD panels on", "Draws the panels flat on your HUD whenever you sit in a seat, in first or third person, with or " +
             "without the seat's virtual screens (/vd hud).", s.HudOn, v => Set(x => x.HudOn = v));
         Slider("Background", s.HudOpacity, 0, 100, v => Set(x => x.HudOpacity = (int)(Math.Round(v / 5) * 5)),
             v => { int o = (int)(Math.Round(v / 5) * 5); return o == 0 ? "None" : o + "%"; },
             "How solid the HUD panels' backgrounds are: 0% for none (the apps float over the game).");
-        hudPreview = new Vector4(LeftLabelX, y - 0.006f, PreviewW, PreviewH);
-        y += PreviewH + 0.004f;
+        hudPreview = new Vector4(LeftLabelX, y - 0.006f, HudPreviewW, HudPreviewH);
+        y += HudPreviewH + 0.004f;
         Section("PANELS (" + hudWork.Count + " OF " + Hud.Slots + ")");
         if (hudWork.Count == 0) Note("No HUD panels yet: Add panel, or Copy the desk.");
         Switches(hudWork.Count, i => hudWork[i].On, i => NameOf(hudWork[i].App), hudSel,
@@ -412,6 +418,7 @@ internal sealed partial class VdSettingsScreen
 
         // our panels: each app drawn as it looks on the HUD (in a seat), then the edges, numbers and handle over them
         var t = canvasTop;
+        Desk.NextPreviewFrame();
         for (int i = 0; i < hudWork.Count; i++)
         {
             var p = hudWork[i];
