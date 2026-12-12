@@ -49,6 +49,7 @@ namespace ProtogenDocking.Api
         private Func<float, float, float> lensFovY;
         private Func<float, float, Vector4> assistViewBox;
         private Func<object> newScreen;
+        private Action<object, float> setOpacity;
         private Action<IMyCubeBlock, Vector4, bool, object, List<MySprite>, IngameSurface> drawAssist;
         private Action<IMyCubeBlock, Vector4, object, List<MySprite>, IngameSurface> drawOverlay;
         private Action<Dictionary<string, object>> setTheme;
@@ -96,6 +97,7 @@ namespace ProtogenDocking.Api
             Get(table, "LensFovY", out lensFovY);
             Get(table, "AssistViewBox", out assistViewBox);
             Get(table, "NewScreen", out newScreen);
+            Get(table, "SetOpacity", out setOpacity);
             Get(table, "DrawAssist", out drawAssist);
             Get(table, "DrawOverlay", out drawOverlay);
             Get(table, "SetTheme", out setTheme);
@@ -159,6 +161,17 @@ namespace ProtogenDocking.Api
 
         /// <summary>A screen's own drawing state (smoothing and blinking); keep one per screen and pass it back each draw.</summary>
         public object NewScreen() { return newScreen != null ? newScreen() : null; }
+
+        /// <summary>
+        /// The screen's background opacity (0-1) for a screen state: its next drawings fade their own backing and dark boxes
+        /// to it. False when this Docking Solutions doesn't have it (an older one).
+        /// </summary>
+        public bool SetOpacity(object screen, float opacity)
+        {
+            if (setOpacity == null || screen == null) return false;
+            setOpacity(screen, opacity);
+            return true;
+        }
 
         /// <summary>
         /// The Docking Assist for "block"'s ship as LCD sprites, added to "sprites". rect = x, y, width, height on the surface.

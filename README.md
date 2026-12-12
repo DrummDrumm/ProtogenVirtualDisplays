@@ -226,8 +226,9 @@ to the settings file when the window closes. It has four tabs, laid out like the
 - **HUD:** laid out like the Screens tab, for apps drawn flat on your HUD, apart from the seats' virtual screens. They show whenever you sit in a seat, in
   first or third person, with or without the virtual screens, and the same panels show in every seat. A preview of your
   display: click a panel to pick it, drag it to move it, drag its corner or turn the mouse wheel to resize it, arrow keys nudge it. Under it,
-  a tick box per panel shows or hides each one. **HUD panels on** switches them all, **Background** sets how solid they
-  are. For the picked panel: its app, its shape, Smaller / Bigger and Remove. **Add panel** (up to 8), and **Copy the
+  a tick box per panel shows or hides each one. **HUD panels on** switches them all, **Transparent panels** leaves out
+  their dark backing and the apps' own dark boxes (only lines, text and bright marks stay), and **Frame** the thin edge round them: the theme's, none, or a
+  colour (the Screens tab has its own Frame for the virtual screens). For the picked panel: its app, its shape, Smaller / Bigger and Remove. **Add panel** (up to 8), and **Copy the
   desk** replaces the panels with the virtual screens of the seat picked on the Screens tab, placed where
   they are when you look straight ahead. **Profiles:** type a name and **Save** to keep a setup, **Load** to put one back,
   **Delete** to forget one. The game's own HUD (toolbar, status plates, chat) shows in the preview in grey, and other
@@ -284,6 +285,9 @@ Every link is optional: whatever isn't loaded, the rest keeps working.
 - **Protogen Systems Camera Overlays:** its overlay (the frame style, range to a locked target, the gun crosshair and
   the camera details, as set in its own settings) replaces the plain frame and crosshair on camera block and camera
   group screens. Its overlay is drawn every frame over the picture. Without it, the plain frame is drawn.
+- **Protogen Star Map mod:** while its full-screen map is open, no virtual screens or HUD panels are drawn; while its
+  small map beside Flip and Burn's list is up, any screen or panel that would cover it isn't drawn (or clicked). It
+  listens for the mod's own messages on this client only; without the mod nothing changes.
 - **SDX2 System Map:** adds *MAP - System map* (the map round your ship, following it). Outside an SDX2 world it
   says so; while the map is paused (admin mode) it says *Paused*.
 - **SDX2 Route Planner** (the map's companion): adds *ROUTE - Route info* (destination, distance, time, top speed,

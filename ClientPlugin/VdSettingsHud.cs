@@ -62,9 +62,8 @@ internal sealed partial class VdSettingsScreen
         Column(LeftLabelX, LeftControlX, HudControlW, top);
         Check("HUD panels on", "Draws the panels flat on your HUD whenever you sit in a seat, in first or third person, with or " +
             "without the seat's virtual screens (/vd hud).", s.HudOn, v => Set(x => x.HudOn = v));
-        Slider("Background", s.HudOpacity, 0, 100, v => Set(x => x.HudOpacity = (int)(Math.Round(v / 5) * 5)),
-            v => { int o = (int)(Math.Round(v / 5) * 5); return o == 0 ? "None" : o + "%"; },
-            "How solid the HUD panels' backgrounds are: 0% for none (the apps float over the game).");
+        Check("Transparent panels", "Leave out the panels' dark backing and the apps' own dark boxes: only the lines, text and bright " +
+            "marks are drawn over the game. Off, the panels are solid like a screen.", s.HudTransparent, v => Set(x => x.HudTransparent = v));
         hudPreview = new Vector4(LeftLabelX, y - 0.006f, HudPreviewW, HudPreviewH);
         y += HudPreviewH + 0.004f;
         Section("PANELS (" + hudWork.Count + " OF " + Hud.Slots + ")");
@@ -123,6 +122,8 @@ internal sealed partial class VdSettingsScreen
         });
 
         Section("LAYOUT");
+        Combo("Frame", "The thin edge round each HUD panel: the theme's, none, or a colour.", Frames.Names, Frames.IndexOf(s.HudFrame),
+            i => Set(x => x.HudFrame = Frames.Keys[i]));
         Button("Copy the desk", "Replaces the HUD panels with the virtual screens of the seat picked on the Screens tab (the seat you're in, " +
             "or the default desk), placed where they are in your view looking straight ahead. Save a profile first to keep the panels now.", () =>
         {

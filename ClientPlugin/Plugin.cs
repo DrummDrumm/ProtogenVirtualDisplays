@@ -31,8 +31,28 @@ public class Plugin : IPlugin
         Api.HudAreasVanilla.Load();
     }
 
+    private bool drawPatched;
+
+    /// <summary>
+    /// The game screen's Draw is patched on the first Update, not in Init. Patching it compiles it at once, and on .NET 10
+    /// the small game methods it calls are then inlined into it: a plugin whose Init runs later and patches one of those
+    /// (Drydock's backdrop, skybox changers) never sees its patch run. By the first Update every plugin's Init is done.
+    /// The renderer's patches stay in Init, so none lands while the render thread is drawing.
+    /// </summary>
+    private void PatchDraw()
+    {
+        drawPatched = true;
+        try
+        {
+            harmony?.Patch(AccessTools.Method(typeof(MyGuiScreenGamePlay), nameof(MyGuiScreenGamePlay.Draw)),
+                postfix: new HarmonyMethod(typeof(GamePlayDrawPatch), nameof(GamePlayDrawPatch.Postfix)));
+        }
+        catch (Exception e) { Log.Write("patching the game screen failed, the virtual screens won't draw: " + e); }
+    }
+
     public void Update()
     {
+        if (!drawPatched) PatchDraw();
         try
         {
             VdSettingsScreen.CheckHotkey();
@@ -57,6 +77,7 @@ public class Plugin : IPlugin
         TargetViewLink.Dispose();
         VdCursor.Dispose();
         Hud.UnloadAreas();
+        StarMapSignal.Unload();
     }
 
     internal static class Log
@@ -75,16 +96,18 @@ public class Plugin : IPlugin
     }
 }
 
-/// <summary>The virtual screens are drawn with the HUD, after the game's own scene (and its HUD).</summary>
-[HarmonyPatch(typeof(MyGuiScreenGamePlay), nameof(MyGuiScreenGamePlay.Draw))]
+/// <summary>The virtual screens are drawn with the HUD, after the game's own scene (and its HUD). Applied by Plugin.PatchDraw.</summary>
 internal static class GamePlayDrawPatch
 {
-    private static void Postfix(bool __result)
+    internal static void Postfix(bool __result)
     {
         if (!__result) return;
         try
         {
             if (MySession.Static == null || MyHud.CutsceneHud) { DeskCamera.Clear(); return; }
+            // the Star Map mod's or the 3D Star Map plugin's full-screen map has the screen: hidden as for the dock camera, so
+            // no clicks land on them
+            if (StarMapSignal.MapOpen || StarMapSignal.PluginMapOpen) { Desk.Hide(); DeskCamera.Clear(); return; }
             if (VdConfig.Current.HideWithGameHud && (!MyHud.IsVisible || MyHud.MinimalHud || MyHud.IsHudMinimal)) { DeskCamera.Clear(); return; }
             // the full-screen dock camera (Docking Solutions plugin) owns the screen: no virtual screens, no feeds
             if (DockingLink.Showing) { Desk.Hide(); DeskCamera.Clear(); return; }

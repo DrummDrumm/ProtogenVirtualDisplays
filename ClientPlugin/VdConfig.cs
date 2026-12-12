@@ -42,6 +42,10 @@ internal sealed class VdSettings
     public string HudProfiles = "", HudProfile = "";
     /// <summary>The HUD panels' background, 0 (none) to 100 (opaque) %.</summary>
     public int HudOpacity = 80;
+    /// <summary>HUD panels with no backing and no dark boxes: only the apps' lines, text and bright marks (replaces HudOpacity).</summary>
+    public bool HudTransparent;
+    /// <summary>The thin frame round each screen (DeskFrame) and HUD panel (HudFrame): a key of <see cref="Frames"/>.</summary>
+    public string DeskFrame = "theme", HudFrame = "theme";
 
     public VdSettings Copy() => (VdSettings)MemberwiseClone();
 }
@@ -102,7 +106,7 @@ internal static class VdConfig
     public static void ResetDefaults()
     {
         var c = Current;
-        current = new VdSettings { Seats = c.Seats, DeskProfiles = c.DeskProfiles, HudOn = c.HudOn, Hud = c.Hud, HudProfiles = c.HudProfiles, HudProfile = c.HudProfile, HudOpacity = c.HudOpacity };
+        current = new VdSettings { Seats = c.Seats, DeskProfiles = c.DeskProfiles, HudOn = c.HudOn, Hud = c.Hud, HudProfiles = c.HudProfiles, HudProfile = c.HudProfile, HudOpacity = c.HudOpacity, HudTransparent = c.HudTransparent, HudFrame = c.HudFrame };
         Version++;
         Save();
     }
@@ -144,7 +148,9 @@ internal static class VdConfig
             W(sb, "ShowFilteredChat", s.ShowFilteredChat ? "true" : "false");
             W(sb, "HudOn", s.HudOn ? "true" : "false");
             W(sb, "Hud", s.Hud);
-            W(sb, "HudOpacity", s.HudOpacity.ToString(CultureInfo.InvariantCulture));
+            W(sb, "HudTransparent", s.HudTransparent ? "true" : "false");
+            W(sb, "HudFrame", s.HudFrame);
+            W(sb, "DeskFrame", s.DeskFrame);
             W(sb, "HudProfile", s.HudProfile);
             W(sb, "HudProfiles", s.HudProfiles);
             Directory.CreateDirectory(Folder);
@@ -188,7 +194,10 @@ internal static class VdConfig
                 case "showfilteredchat": s.ShowFilteredChat = B(v, s.ShowFilteredChat); break;
                 case "hudon": s.HudOn = B(v, s.HudOn); break;
                 case "hud": s.Hud = v; break;
-                case "hudopacity": s.HudOpacity = (int)Clamp(F(v, s.HudOpacity), 0, 100); break;
+                case "hudopacity": s.HudOpacity = (int)Clamp(F(v, s.HudOpacity), 0, 100); s.HudTransparent = s.HudOpacity < 50; break; // the old slider
+                case "hudtransparent": s.HudTransparent = B(v, s.HudTransparent); break;
+                case "hudframe": s.HudFrame = Frames.Has(v) ? v.ToLowerInvariant() : "theme"; break;
+                case "deskframe": s.DeskFrame = Frames.Has(v) ? v.ToLowerInvariant() : "theme"; break;
                 case "hudprofile": s.HudProfile = v; break;
                 case "hudprofiles": s.HudProfiles = v; break;
                 default: continue;
@@ -202,4 +211,33 @@ internal static class VdConfig
     private static float F(string v, float d) => float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : d;
     private static bool B(string v, bool d) => v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1" ? true :
                                                v.Equals("false", StringComparison.OrdinalIgnoreCase) || v == "0" ? false : d;
+}
+
+/// <summary>The frame round a screen or HUD panel: the theme's dim edge, none, or a colour of the player's.</summary>
+internal static class Frames
+{
+    public static readonly string[] Keys = { "theme", "off", "white", "grey", "accent", "amber", "green", "cyan", "blue", "red" };
+    public static readonly string[] Names = { "Theme (dim)", "No frame", "White", "Grey", "Theme colour", "Amber", "Green", "Cyan", "Blue", "Red" };
+
+    public static bool Has(string key) => System.Array.IndexOf(Keys, (key ?? "").ToLowerInvariant()) >= 0;
+
+    public static int IndexOf(string key) => System.Math.Max(0, System.Array.IndexOf(Keys, (key ?? "").ToLowerInvariant()));
+
+    /// <summary>The frame's colour, or null for none.</summary>
+    public static VRageMath.Color? Color(string key)
+    {
+        switch ((key ?? "").ToLowerInvariant())
+        {
+            case "off": return null;
+            case "white": return new VRageMath.Color(235, 235, 235);
+            case "grey": return new VRageMath.Color(130, 135, 140);
+            case "accent": return VdTheme.Main;
+            case "amber": return new VRageMath.Color(255, 176, 40);
+            case "green": return new VRageMath.Color(80, 220, 110);
+            case "cyan": return new VRageMath.Color(70, 214, 236);
+            case "blue": return new VRageMath.Color(60, 140, 255);
+            case "red": return new VRageMath.Color(235, 70, 60);
+            default: return VdTheme.Dim;
+        }
+    }
 }

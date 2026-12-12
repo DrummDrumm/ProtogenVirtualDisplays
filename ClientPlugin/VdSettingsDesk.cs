@@ -129,7 +129,9 @@ internal sealed partial class VdSettingsScreen
                 "How far this seat's screens hang from your eyes. Lower it if a cockpit's walls or windows cover them.");
             Slider("Background", d.Opacity, 0, 100, v => Desk.Change(seat, x => x.Opacity = (int)(Math.Round(v / 5) * 5)),
                 v => { int o = (int)(Math.Round(v / 5) * 5); return o == 0 ? "None" : o + "%"; },
-                "How solid the screens' backgrounds are: 100% like a real screen, 0% for none (the apps float).");
+                "How solid the screens' backgrounds are: 100% like a real screen, 0% for none (the apps float). The apps' own dark boxes fade with it.");
+            Combo("Frame", "The thin edge round each screen, in every seat: the theme's, none, or a colour.", Frames.Names,
+                Frames.IndexOf(VdConfig.Current.DeskFrame), i => VdConfig.Change(x => x.DeskFrame = Frames.Keys[i]));
         }
 
         ProfileRows(DeskProfiles.All().Select(x => x.Name).ToList(), null,

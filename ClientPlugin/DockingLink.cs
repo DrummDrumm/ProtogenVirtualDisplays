@@ -77,20 +77,26 @@ internal static class DockingLink
     }
 
     /// <summary>The Docking Assist into a virtual screen's canvas (W x H, from its top-left).</summary>
-    public static void DrawAssist(VdCanvas c, MyCubeBlock seat, float w, float h, ref object state, bool live)
+    /// <returns>True if Docking Solutions faded it to the opacity itself (so it mustn't be faded again).</returns>
+    public static bool DrawAssist(VdCanvas c, MyCubeBlock seat, float w, float h, ref object state, bool live, float opacity = 1)
     {
         if (state == null) state = Api.NewScreen();
+        bool faded = Api.SetOpacity(state, opacity);
         sprites.Clear();
         Api.DrawAssist(seat, new Vector4(0, 0, w, h), live, state, sprites);
         c.AddSprites(sprites, 0, 0);
+        return faded;
     }
 
     /// <summary>The dock camera's guidance over the live dock feed, at x, y (w x h).</summary>
-    public static void DrawOverlay(VdCanvas c, MyCubeBlock seat, float x, float y, float w, float h, ref object state)
+    /// <returns>True if Docking Solutions faded it to the opacity itself.</returns>
+    public static bool DrawOverlay(VdCanvas c, MyCubeBlock seat, float x, float y, float w, float h, ref object state, float opacity = 1)
     {
         if (state == null) state = Api.NewScreen();
+        bool faded = Api.SetOpacity(state, opacity);
         sprites.Clear();
         Api.DrawOverlay(seat, new Vector4(0, 0, w, h), state, sprites);
         c.AddSprites(sprites, x, y);
+        return faded;
     }
 }

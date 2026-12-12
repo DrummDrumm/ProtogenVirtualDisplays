@@ -20,7 +20,7 @@ internal static class VdHelp
 
         ("PICKING WHAT EACH SCREEN SHOWS",
             "Screens tab: click a screen in the preview, then pick its App on the right. Distance and Background are under Layout.\n" +
-            "- Background: 100% is solid like a real screen; lower lets the cockpit show through; 0% lets the apps float. It's the same on every screen: the console-style apps (Weapons, Comms, Drives, Reactor and the like) keep their own colour at that opacity.\n" +
+            "- Background: 100% is solid like a real screen; lower lets the cockpit show through; 0% lets the apps float. It's the same on every screen: the console-style apps (Weapons, Comms, Drives, Reactor and the like) keep their own colour at that opacity. The apps' own dark boxes fade with it too. Frame (under Layout) sets the thin edge round every screen: the theme's, none, or a colour.\n" +
             "- Camera blocks and groups are listed for a seat on your ship, not for the default desk."),
 
         ("THE SCREENS TAB",
@@ -43,7 +43,7 @@ internal static class VdHelp
             "- Profiles: type a name and Save to keep the panels as they are; Load puts a saved setup back. Saving with an existing name saves over it. /vd hud next steps through them.\n" +
             "- The game's own HUD (toolbar, status plates, chat) shows in the preview in grey, and other plugins' HUD parts in blue with their names, so you can keep your panels clear of them. Faint means hidden right now; dashed means it only comes up for a while (a picture-in-picture). Drag another plugin's outline, or its corner, to move or resize it there (for plugins that allow it); the game's own HUD can't be moved.\n" +
             "- In a seat, each panel in the preview shows its app as it looks on the HUD (camera pictures show only in game).\n" +
-            "- The same panels show in every seat. Background sets how solid they are."),
+            "- The same panels show in every seat. Transparent panels leaves out their dark backing and the apps' own dark boxes (only lines, text and bright marks stay), and Frame, under Layout, the edge round them: the theme's, none, or a colour."),
 
         ("THE APPS",
             "- SHIP, POWER, DRIVES, WEAPONS, NAV, AVIONICS, COCKPIT, SERVICES: the built-in ship apps, grouped by what they show, for the ship you sit in (and anything on it by rotors and pistons). " +
@@ -91,6 +91,7 @@ internal static class VdHelp
         ("WORKING WITH THE OTHER PLUGINS",
             "Every link is optional; whatever isn't loaded, the rest keeps working. WORKS WITH on the General tab shows what's found.\n" +
             "- Docking Solutions: the dock apps, and the screens step aside while its full-screen dock camera is up.\n" +
+            "- Protogen Star Map mod: the screens and HUD panels step aside while its full-screen map is open, and any that would cover its small map beside Flip and Burn's list aren't drawn while that's up.\n" +
             "- Target View: its picture shows on the screen while it's in view, and is back in its usual spot when the screens go.\n" +
             "- Camera Overlays: its overlay (frame, range, crosshair and camera details, as set in its own settings) replaces the plain frame on camera screens.\n" +
             "- SDX2 System Map: the system map app. Its Route Planner: the route info app.\n" +

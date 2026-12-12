@@ -30,6 +30,7 @@ public class VdSession : MySessionComponentBase
         VdApi.Unload();
         ChatLog.Detach();
         TrueVelocity.Unload();
+        StarMapSignal.Reset();
         ScreenCaches.Clear();
     }
 

@@ -379,6 +379,9 @@ internal static class Desk
     /// </summary>
     private static void DrawFlat(Slot sl, MyCockpit seat, string app, int i, float x0, float y0, float w, float h, int opacity, bool dockFeed)
     {
+        // the Star Map mod's small map is up where this screen would be: it isn't drawn (or clicked) while the map shows.
+        // (The 3D Star Map plugin's map window moves itself clear of drawn panels, so nothing steps aside for it here.)
+        if (i < PreviewSlot && StarMapSignal.SideMapCovers(x0, y0, w, h)) return;
         bool target = app.Equals(TargetKey, StringComparison.OrdinalIgnoreCase);
         // Target View draws its camera picture itself: it's moved onto this screen (inside the frame); the first flat
         // screen showing it gets it, and none does while a panel has it
@@ -440,7 +443,7 @@ internal static class Desk
         var full = MyGuiManager.GetFullscreenRectangle();
         if (full.Width <= 0 || full.Height <= 0) return;
         float aspect = (float)full.Width / full.Height;
-        int opacity = VdConfig.Current.HudOpacity;
+        int opacity = VdConfig.Current.HudTransparent ? 0 : 100;
         bool dockFeed = VdConfig.Current.DockFeed;
         for (int k = 0; k < panels.Count && k < Hud.Slots; k++)
         {
@@ -482,7 +485,7 @@ internal static class Desk
         var seat = Seat();
         if (seat == null) return false;
         var sl = previewSlots[k];
-        int opacity = VdConfig.Current.HudOpacity;
+        int opacity = VdConfig.Current.HudTransparent ? 0 : 100;
         bool camera = DeskCamera.IsCamera(app) || app.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase);
         string camStatus = camera ? "Camera picture shows in game" : null;
         if (sl.App != app || sl.W != w || sl.H != h || sl.Opacity != opacity || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion
@@ -793,6 +796,7 @@ internal static class Desk
         bool script = ScriptScreens.Is(key);
         bool ownBack = script || (!detail && ShipApps.OwnBackdrop(shown));   // a script screen paints its LCD's own colour
         ReactorApp.VdBackdrop = opacity;
+        int appFrom = c.Count;
         if (!(target && TargetViewLink.Showing && !(TargetViewLink.CanPanel && TargetViewLink.Busy)) && !(feed && sl.CamStatus == null) && !liveDock && !ownBack && opacity > 0)
         {
             // one rect, the theme's background over black, so its opacity is exactly the setting
@@ -839,7 +843,7 @@ internal static class Desk
             {
                 // the dock camera's guidance, as on the full-screen dock camera, lined up with the picture
                 float inset = Math.Max(2, W / 64);
-                DockingLink.DrawOverlay(c, seat, inset, inset, W - 2 * inset, H - 2 * inset, ref sl.DockState);
+                if (DockingLink.DrawOverlay(c, seat, inset, inset, W - 2 * inset, H - 2 * inset, ref sl.DockState, opacity)) appFrom = c.Count;
             }
             else if (sl.ExtOverlay) { /* Camera Overlays draws it, every frame */ }
             else
@@ -868,7 +872,8 @@ internal static class Desk
         }
         else if (key == DockViewKey)
         {
-            if (DockingLink.Ready) DockingLink.DrawAssist(c, seat, W, H, ref sl.DockState, liveDock);
+            // a Docking Solutions that fades its own drawing to the opacity: not faded again here
+            if (DockingLink.Ready && DockingLink.DrawAssist(c, seat, W, H, ref sl.DockState, liveDock, opacity)) appFrom = c.Count;
             else Message(c, W, H, "DOCKING ASSIST", DockingLink.NotLoaded);
         }
         else
@@ -877,12 +882,18 @@ internal static class Desk
             Message(sl.Missing, W, H, app.ToUpperInvariant(),
                 VdApi.Providers.Count == 0 ? "Needs the plugin that provides it" : "App not available");
         }
-        // a thin frame, so the screen's edge reads against the cockpit
-        var edge = VdTheme.Dim;
-        float e = Math.Max(1, W / 256);
+        // the app's own dark boxes go see-through with the background (a quarter of them stays, so the panels still read),
+        // and with none (a transparent HUD panel) they go, like Damage Control's: only lines, text and bright marks stay
+        c.FadeFills(appFrom, opacity <= 0 ? 0 : 0.25f + 0.75f * opacity, W, H);
+        // a thin frame, so the screen's edge reads against the cockpit: the player's colour for screens or HUD panels, or none
         var o = sl.Over;
-        o.Rect(0, 0, W, e, edge); o.Rect(0, H - e, W, e, edge);
-        o.Rect(0, 0, e, H, edge); o.Rect(W - e, 0, e, H, edge);
+        var edge = Frames.Color(index >= Slots ? VdConfig.Current.HudFrame : VdConfig.Current.DeskFrame);
+        if (edge.HasValue)
+        {
+            float e = Math.Max(1, W / 256);
+            o.Rect(0, 0, W, e, edge.Value); o.Rect(0, H - e, W, e, edge.Value);
+            o.Rect(0, 0, e, H, edge.Value); o.Rect(W - e, 0, e, H, edge.Value);
+        }
         if (DeskCamera.IsHub(key))
         {
             var names = DeskCamera.GroupNames(seat?.CubeGrid);

@@ -205,6 +205,32 @@ internal sealed class VdCanvas
         }
     }
 
+    /// <summary>How many draw calls are recorded so far (to fade only what comes after).</summary>
+    public int Count => cmds.Count;
+
+    /// <summary>
+    /// Fades the dark filled boxes recorded from index from on (an app's own panel shading) to keep of their strength, so a
+    /// see-through background lets the game show through them too. Bright fills (bars, highlights, lit buttons), thin
+    /// lines, text and anything covering most of the screen (a backdrop already at the setting) stay as they are.
+    /// </summary>
+    public void FadeFills(int from, float keep, float w, float h)
+    {
+        if (keep >= 0.999f) return;
+        float big = w * h * 0.8f;
+        for (int i = Math.Max(0, from); i < cmds.Count; i++)
+        {
+            var c = cmds[i];
+            if (c.Kind != Kind.Plain || c.IsText || c.Tex != Blank || c.Rect.Width < 4 || c.Rect.Height < 4) continue;
+            if (c.Rect.Width * c.Rect.Height >= big) continue;
+            var col = c.Color;
+            // premultiplied: the colour's own brightness at full strength
+            float a = Math.Max(1, (int)col.A);
+            if (Math.Max(col.R, Math.Max(col.G, col.B)) * 255f / a > 100) continue;
+            c.Color = new Color((int)(col.R * keep), (int)(col.G * keep), (int)(col.B * keep), (int)(col.A * keep));
+            cmds[i] = c;
+        }
+    }
+
     public void Rect(float x, float y, float w, float h, Color color, float rotation = 0)
     {
         if (color.A == 0 || w <= 0 || h <= 0) return;
