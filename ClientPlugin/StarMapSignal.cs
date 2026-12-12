@@ -46,16 +46,6 @@ internal static class StarMapSignal
         }
     }
 
-    /// <summary>The 3D Star Map plugin's full-screen map is the screen with the focus (its friendly name is "SDX2SystemMap").</summary>
-    public static bool PluginMapOpen
-    {
-        get
-        {
-            try { return Sandbox.Graphics.GUI.MyScreenManager.GetScreenWithFocus()?.GetFriendlyName() == "SDX2SystemMap"; }
-            catch { return false; }
-        }
-    }
-
     /// <summary>
     /// The small map beside Flip and Burn's list covers this part of the screen (pixels): a screen or HUD panel there isn't
     /// drawn while it's up, so it doesn't cover the map. Asks the mod for its API on the first call of each world (again

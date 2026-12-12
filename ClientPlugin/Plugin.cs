@@ -99,15 +99,31 @@ public class Plugin : IPlugin
 /// <summary>The virtual screens are drawn with the HUD, after the game's own scene (and its HUD). Applied by Plugin.PatchDraw.</summary>
 internal static class GamePlayDrawPatch
 {
+    /// <summary>
+    /// A game window has the focus over the game: the pause menu, a settings window, the terminal, the 3D Star Map
+    /// plugin's full map ("SDX2SystemMap"). Not chat (by its name, so a plugin's own chat window counts too), the shared
+    /// Protogen cursor screen, or this plugin's own settings, where the panels stay up so changes show as they're made.
+    /// </summary>
+    private static bool UnderMenu
+    {
+        get
+        {
+            var focus = Sandbox.Graphics.GUI.MyScreenManager.GetScreenWithFocus();
+            if (focus == null || focus is MyGuiScreenGamePlay || focus is VdSettingsScreen) return false;
+            string name = focus.GetFriendlyName() ?? "";
+            return name != SharedCursor.Name && name.IndexOf("chat", StringComparison.OrdinalIgnoreCase) < 0;
+        }
+    }
+
     internal static void Postfix(bool __result)
     {
         if (!__result) return;
         try
         {
             if (MySession.Static == null || MyHud.CutsceneHud) { DeskCamera.Clear(); return; }
-            // the Star Map mod's or the 3D Star Map plugin's full-screen map has the screen: hidden as for the dock camera, so
-            // no clicks land on them
-            if (StarMapSignal.MapOpen || StarMapSignal.PluginMapOpen) { Desk.Hide(); DeskCamera.Clear(); return; }
+            // the Star Map mod's full-screen map, or a game window over the game (the pause menu, the 3D Star Map plugin's full
+            // map, the terminal): hidden as for the dock camera, so they don't cover it and no clicks land on them
+            if (StarMapSignal.MapOpen || UnderMenu) { Desk.Hide(); DeskCamera.Clear(); return; }
             if (VdConfig.Current.HideWithGameHud && (!MyHud.IsVisible || MyHud.MinimalHud || MyHud.IsHudMinimal)) { DeskCamera.Clear(); return; }
             // the full-screen dock camera (Docking Solutions plugin) owns the screen: no virtual screens, no feeds
             if (DockingLink.Showing) { Desk.Hide(); DeskCamera.Clear(); return; }
