@@ -40,7 +40,10 @@ internal sealed class VdSettings
     public string Hud = "";
     /// <summary>Saved HUD setups ("name~panels", '^' between) and the one loaded or saved last.</summary>
     public string HudProfiles = "", HudProfile = "";
-    /// <summary>The HUD panels' background, 0 (none) to 100 (opaque) %.</summary>
+    /// <summary>
+    /// The old HUD Background slider, 0 (none) to 100 (opaque) %. Only read, to migrate older settings files: a value under
+    /// 50 turns on HudTransparent. Neither drawn nor saved any more, so the key leaves the file at its next save.
+    /// </summary>
     public int HudOpacity = 80;
     /// <summary>HUD panels with no backing and no dark boxes: only the apps' lines, text and bright marks (replaces HudOpacity).</summary>
     public bool HudTransparent;
