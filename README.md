@@ -346,6 +346,18 @@ stay theirs.
 `dotnet build ClientPlugin -c Release` builds both runtimes (Legacy net48 and Interim net10.0). The game path comes
 from `Directory.Build.props`, the same as the other Protogen Systems plugins.
 
+## Changelog
+
+- **1.1.0:**
+  - HUD tab: **Transparent panels** (replaces the Background slider) drops the panels' backing and fades the apps' own
+    dark boxes; a **Frame** option for HUD panels and virtual screens (the theme's, none, or a colour); a larger preview.
+  - Screens and HUD panels hide while a game window has the focus (pause menu, dialogs, terminal, settings, the 3D Star
+    Map's full map), and under the Star Map mod's maps. Chat, the shared cursor and this plugin's settings keep them up.
+  - Comms screen: Docking Solutions' Docking Control calls on a DOCK channel.
+  - Fixes: other plugins' patches (Drydock's backdrop) no longer lost to this plugin's Draw patch on .NET 10; the API
+    client's message handler is let go when a world closes.
+- **1.0.0:** first release on PluginHub.
+
 ## Disclaimer
 
 Protogen Systems is an unofficial fan project. I made these plugins for my own personal use on the Sigma Draconis
