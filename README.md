@@ -20,6 +20,10 @@ LCD scripts on a real LCD. Players without the plugin see that screen blank, and
 mate, say) switches it back to no script for everyone when they come near it: the game does that with any script it
 doesn't know. Pick the script again afterwards, or keep these scripts to screens only you can use.
 
+**Bugs, questions and feature requests:** join the [Protogen Systems Discord](https://discord.gg/7385kKGj8T), or open an
+[issue on GitHub](https://github.com/DrummDrumm/ProtogenVirtualDisplays/issues). For a bug, say what you were doing and what happened, and
+add a screenshot or your game log if you can (check the log for personal details before posting it).
+
 ## Install
 
 Virtual Displays isn't on PluginHub yet, so build it yourself (you need the .NET 10 SDK and the game installed): run
