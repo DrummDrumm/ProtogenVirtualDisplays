@@ -140,6 +140,9 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
         Controls.Add(new MyGuiControlButton(new Vector2(0.1f, bottom), text: new StringBuilder("Close"),
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM, onButtonClick: b => CloseScreen())
             { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(0.15f, 0.042f) });
+        Controls.Add(new MyGuiControlButton(new Vector2(W / 2 - 0.03f, bottom), text: new StringBuilder("Discord"), toolTip: DiscordLink.Tip,
+            originAlign: MyGuiDrawAlignEnum.HORISONTAL_RIGHT_AND_VERTICAL_BOTTOM, onButtonClick: b => DiscordLink.Open())
+            { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(0.15f, 0.042f) });
         string foot = note ?? (page == LayoutPage
             ? "Click a screen to pick it, drag to move it, its corner or the wheel to resize it, arrows to nudge. Screens snap and never overlap."
             : page == HudPage ? "Click a panel to pick it, drag to move it, its corner or the wheel to resize it, arrows to nudge. Tick boxes show or hide each one."

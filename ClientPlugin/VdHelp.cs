@@ -119,5 +119,9 @@ internal static class VdHelp
             "- A screen is missing or cut off: a cockpit wall or window is in front of it. Lower the distance in this seat, or move it on the Screens tab.\n" +
             "- Frame rate drops with camera screens: lower Pictures a second or Picture sharpness.\n" +
             "- The settings file is Storage\\ProtogenVirtualDisplays\\VirtualDisplays.ini in the game's AppData folder."),
+
+        ("BUGS, QUESTIONS AND REQUESTS",
+            "- Join the Protogen Systems Discord with the Discord button below, or at discord.gg/7385kKGj8T.\n" +
+            "- For a bug, say what you were doing and what happened. A screenshot or your game log helps; check the log for personal details before you post it."),
     };
 }
