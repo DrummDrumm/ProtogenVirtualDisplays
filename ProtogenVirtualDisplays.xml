@@ -17,6 +17,7 @@
     
     Client-side only: the server needs nothing. App switches and LCD script picks act like the game's own controls.
     Unofficial fan project.
+    Discord (help, bugs, requests): https://discord.gg/7385kKGj8T
   </Description>
   <!-- Only source code in the Directory entries listed in SourceDirectories is compiled. -->
   <SourceDirectories>
