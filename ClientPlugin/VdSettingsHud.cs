@@ -59,7 +59,8 @@ internal sealed partial class VdSettingsScreen
         if (hudSel >= hudWork.Count) hudSel = hudWork.Count - 1;
 
         // ---- the switch, the preview, each panel's switch
-        Column(LeftLabelX, LeftControlX, HudControlW, top);
+        Column(LeftLabelX, LeftControlX, HudControlW, top + 0.01f);
+        columnTop = top;
         Check("HUD panels on", "Draws the panels flat on your HUD whenever you sit in a seat, in first or third person, with or " +
             "without the seat's virtual screens (/vd hud).", s.HudOn, v => Set(x => x.HudOn = v));
         Check("Transparent panels", "Leave out the panels' dark backing and the apps' own dark boxes: only the lines, text and bright " +

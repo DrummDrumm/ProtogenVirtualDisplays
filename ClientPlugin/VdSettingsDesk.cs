@@ -44,7 +44,8 @@ internal sealed partial class VdSettingsScreen
         if (selected >= work.Count) selected = work.Count - 1;
 
         // ---- the seat, the preview, each screen's switch
-        Column(LeftLabelX, LeftControlX, LeftControlW, top);
+        Column(LeftLabelX, LeftControlX, LeftControlW, top + 0.01f);
+        columnTop = top;
         SeatPicker(seats, seat);
         if (seat != null)
             Check("Screens on", "On in this seat: the screens come up whenever you sit here in first person (the on / off key, the toolbar action, /vd on).",

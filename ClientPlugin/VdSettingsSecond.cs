@@ -45,7 +45,6 @@ internal sealed partial class VdSettingsScreen
     private RectangleF ssAreaPx;
     private string ssHover;
 
-    private static readonly int[] Shares = { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70 };
     private static readonly string[] Sides = { "left", "right", "top", "bottom" };
     private static readonly string[] SideNames = { "Left of the map", "Right of the map", "Above the map", "Below the map" };
 
@@ -63,7 +62,8 @@ internal sealed partial class VdSettingsScreen
         ssScreensMade = ssScreensNow = ScreensKey(screens);
 
         // ---- the switch, the preview, each screen's switch
-        Column(LeftLabelX, LeftControlX, HudControlW, top);
+        Column(LeftLabelX, LeftControlX, HudControlW, top + 0.01f);
+        columnTop = top;
         if (!SecondScreen.Available) Note(SecondScreen.Unavailable, new Vector4(1f, 0.55f, 0.45f, 1));
         Check("Second screen on", "Opens a window on another monitor (never the one with the game) with the screens below, beside the 3D Star Map's, Damage " +
             "Control's and Docking Solutions' second screens when they're on. Saved; it opens whenever you're in a world and a second monitor is connected.", s.SecondOn, v =>
@@ -81,15 +81,15 @@ internal sealed partial class VdSettingsScreen
                 { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(0.15f, 0.036f) });
         }
         // the preview takes what the rows below it leave, down to a gap above the hint line
-        const float sectionH = 0.012f + RowH * 0.8f;
+        const float sectionH = 0.012f + SectionStep;
         float below = (SecondScreen.Available ? RowH : 0) + sectionH + (ssWork.Count == 0 ? RowH * 0.55f : (ssWork.Count + SwitchesPerRow - 1) / SwitchesPerRow * RowH * 0.85f)
-            + sectionH + (others.Count == 0 ? RowH * 1.1f : (others.Count + OthersPerRow(others.Count) - 1) / OthersPerRow(others.Count) * RowH);
+            + sectionH + SecondScreenKeys.Height(others.Count + 1, KeysRoom);
         if (screens.Count > 1) ScreenButtons(screens);
-        float previewH = MathHelper.Clamp(H / 2 - 0.13f + RowH * 0.5f - y - below, 0.24f, 0.4f);
+        float previewH = MathHelper.Clamp(H / 2 - 0.13f + RowH * 0.5f - y - below, 0.17f, 0.4f);
         ssPreview = new Vector4(LeftLabelX, y - 0.012f, HudPreviewW, previewH);
         y += previewH + 0.012f;
         if (SecondScreen.Available)
-            HalfButtons("Edit on 2nd screen", "Puts the windows' boxes over the second screen itself to drag and size them there (the same as the Edit layout button at its top); with several monitors, Next screen there moves the picked window to another. Done or Esc ends it.",
+            HalfButtons("Edit on 2nd screen", "Puts the windows' boxes over the second screen itself to drag and size them there (the same as the Edit layout button at its top); the arrows on a box send it to another monitor, Displays switches windows on and off. Done ends it.",
                 () =>
                 {
                     var hub = SecondScreen.Hub;
@@ -98,7 +98,7 @@ internal sealed partial class VdSettingsScreen
                     else if (hub == null || !hub.StartEdit()) note = "No second screen is on to edit.";
                     RecreateControls(false);
                 },
-                "Reset layout", "Every window back in its automatic place: the map takes the rest, the others share the column beside it.", () =>
+                "Reset layout", "Every window back in its automatic place, sized to fit the monitor and what it shows.", () =>
                 {
                     SecondScreenHub.ResetLayout();
                     SecondScreen.Relayout();
@@ -109,9 +109,9 @@ internal sealed partial class VdSettingsScreen
         if (ssWork.Count == 0) Note("No screens yet: Add screen, or Copy the HUD.");
         Switches(ssWork.Count, i => ssWork[i].On, i => NameOf(ssWork[i].App), ssOther == null ? ssSel : -1,
             (i, v) => SecondScreen.Change(list => { if (i < list.Count) list[i].On = v; }), "screen");
-        Section("PLUGINS ON IT");
-        if (others.Count == 0) Note("No other Protogen plugin with a second screen is loaded (3D Star Map, Damage Control, Docking Solutions, Route Planner).");
-        OtherButtons(others);
+        Section("WINDOWS");
+        if (SecondScreen.Hub != null)
+            y = SecondScreenKeys.Add(Controls, SecondScreen.Hub, labelX + 0.01f, y, controlX + controlW - labelX - 0.01f, y + KeysRoom - 0.04f, said => { note = said; SecondScreen.Relayout(); RecreateControls(false); });
         EndColumn();
 
         // ---- the picked screen or window, this window, the other plugins
@@ -167,9 +167,6 @@ internal sealed partial class VdSettingsScreen
         if (SecondScreen.Available)
         {
             MonitorRow("this window", s.SecondMonitor, SecondScreen.SetMonitor);
-            Combo("Share", "How much of the monitor this window takes beside the 3D Star Map (the other plugins' windows share the column with it).",
-                Shares.Select(v => v + "% beside the map").ToList(), Math.Max(0, Array.IndexOf(Shares, Nearest(s.SecondShare))),
-                i => { VdConfig.Change(x => x.SecondShare = Shares[i]); SecondScreen.Hub?.Replaced(); RecreateControls(false); });
             if (SecondScreenHub.GetPart(SecondScreen.HubName, out _))
             {
                 Button("Automatic place", "This window is placed by hand in the preview: back to its automatic place (right-click it there does the same).", () =>
@@ -240,27 +237,8 @@ internal sealed partial class VdSettingsScreen
         y += RowH * 0.85f;
     }
 
-    /// <summary>Three, or four when there would be more than three rows of them.</summary>
-    private static int OthersPerRow(int count) => count > 9 ? 4 : 3;
-
-    /// <summary>A button per other plugin, its name over its state; it picks the plugin's window, whose rows show on the right.</summary>
-    private void OtherButtons(List<SecondScreenHub.Member> others)
-    {
-        int row = OthersPerRow(others.Count);
-        float x0 = labelX + 0.01f, gap = 0.006f, w = (controlX + controlW - x0 - gap * (row - 1)) / row;
-        for (int k = 0; k < others.Count; k++)
-        {
-            var m = others[k];
-            bool on = m.Read("On", m.Wanted);
-            string state = !on ? "off" : !m.Wanted ? (SecondScreen.HasMonitor ? "on" : "no monitor") : m.Shown ? "shown" : m.Read("Auto", false) ? "auto" : "hidden";
-            Controls.Add(new MyGuiControlButton(new Vector2(x0 + k % row * (w + gap), y), text: new StringBuilder(Short(m.Name, row > 3 ? 10 : 15) + ": " + state),
-                toolTip: m.Name + " (" + (state == "no monitor" ? "on, needs a second monitor" : state) + "): picks its window. Switching it on or off, showing or hiding it and its place show on the right.", textScale: 0.62f,
-                originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER,
-                onButtonClick: _ => Guard(() => { ssOther = m.Name; ssScreen = null; RecreateControls(false); }))
-                { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(w, 0.036f), Checked = ssOther == m.Name });
-            if (k % row == row - 1 || k == others.Count - 1) y += RowH;
-        }
-    }
+    /// <summary>The height the windows' keys may take: past it they go in three columns.</summary>
+    private const float KeysRoom = 0.13f;
 
     /// <summary>The picked plugin's window: its switches, share and (the map's) where the others go.</summary>
     private void OtherRows(SecondScreenHub.Member m)
@@ -279,10 +257,6 @@ internal sealed partial class VdSettingsScreen
             if (m.Wanted) { try { m.SetShown(!m.Shown); } catch { } }
             RecreateControls(false);
         });
-        int share = m.Read("Share", m.Share);
-        if (v2 && share > 0)
-            Combo("Share", "How much of the monitor " + m.Name + "'s window takes beside the map.", Shares.Select(x => x + "% beside the map").ToList(),
-                Math.Max(0, Array.IndexOf(Shares, Nearest(share))), i => { m.Write("Share", Shares[i]); RecreateControls(false); });
         string side = m.Read<string>("Side", null);
         if (v2 && side != null)
             Combo("Others' side", "Where the map puts the other plugins' windows on its monitor.", SideNames, Math.Max(0, Array.IndexOf(Sides, side)),
@@ -307,8 +281,6 @@ internal sealed partial class VdSettingsScreen
         Button("Back to my screens", "Picks this window's screens again.", () => { ssOther = null; ssScreen = null; RecreateControls(false); }, labelled: false);
         y += RowH;
     }
-
-    private static int Nearest(int pct) => Shares.OrderBy(x => Math.Abs(x - pct)).First();
 
     /// <summary>A new 4:3 screen a third of the window high, in the first spot along the top rows that's free.</summary>
     private static HudPanel FreeSpot(List<HudPanel> list, float aspect)
@@ -583,7 +555,7 @@ internal sealed partial class VdSettingsScreen
             float px = Math.Max(9 * u, Math.Min(16 * u, h * 0.08f));
             int chars = Math.Max(4, (int)(w / (px * 0.5f)));
             c.Text(Short(b.Name, chars), x + w / 2, yy + h / 2 - px, px, new Color(190, 220, 255), ProtogenVirtualDisplays.Align.Center, false);
-            c.Text(size + "  ·  drag, or click to pick", x + w / 2, yy + h / 2 + px * 0.3f, px * 0.7f, new Color(150, 180, 210, 200), ProtogenVirtualDisplays.Align.Center, false);
+            c.Text(size, x + w / 2, yy + h / 2 + px * 0.3f, px * 0.7f, new Color(150, 180, 210, 200), ProtogenVirtualDisplays.Align.Center, false);
             c.Rect(x + w - hs, yy + h - hs, hs, hs, col);
         }
         c.Replay(0, 0);

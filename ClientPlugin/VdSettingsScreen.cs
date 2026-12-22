@@ -28,6 +28,8 @@ namespace ProtogenVirtualDisplays;
 internal sealed partial class VdSettingsScreen : MyGuiScreenBase
 {
     private const float RowH = 0.044f, W = 0.94f, H = 0.94f;
+    /// <summary>From a heading to the row under it: a button there stays clear of the heading's line.</summary>
+    private const float SectionStep = 0.0405f;
     /// <summary>The window's background never goes more see-through than this, whatever the game's UI opacity is.</summary>
     private const float MinBackground = 0.95f;
     private static readonly Vector4 Tint = new Vector4(0.02f, 0.03f, 0.05f, 0.82f);
@@ -667,7 +669,7 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
         var sep = new MyGuiControlSeparatorList();
         sep.AddHorizontal(new Vector2(labelX, y + 0.018f), controlX + controlW - labelX);
         Controls.Add(sep);
-        y += RowH * 0.8f;
+        y += SectionStep;
     }
 
     private void Label(string text, string tip)
