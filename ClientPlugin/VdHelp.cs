@@ -35,6 +35,17 @@ internal static class VdHelp
             "- Sides and Centre are ready-made layouts. Sides: left, right, far left, far right, overhead, low centre, keeping the forward view clear. Centre: a row straight ahead (two rows of three for six).\n" +
             "- A grid cell is 3°, so a screen's size is the angle it covers: it looks the same size at any distance."),
 
+        ("THE 2ND SCREEN TAB",
+            "A window on another monitor with screens of its own, like HUD panels.\n" +
+            "- Second screen on opens it whenever you're in a world. With the 3D Star Map's, Damage Control's, Docking Solutions' or the Route Planner's second screen on too, they share the monitor: the map lays it out, this window gets a column beside the map (Share), and a row of buttons across the top shows or hides each plugin's window.\n" +
+            "- Several monitors: each window has its own Monitor setting (Auto: with the others), each monitor in use has its own row of buttons, and the buttons above the preview pick which one it shows. Nothing opens on the monitor with the game, and the list leaves it out.\n" +
+            "- The preview is that monitor as laid out. The other plugins' windows are blue: click one to pick it, then switch it on or off, show or hide it, set its share, and for the map the others' side.\n" +
+            "- This window is amber, with its screens drawn as they look there: click a screen to pick it, drag it to move it, its corner or the wheel to resize it, arrows to nudge. Add screen (up to 8), Remove, and Copy the HUD to start from the HUD panels.\n" +
+            "- Every window can be placed by hand: drag its edge or corner in the preview to size it, inside it to move it (this window: off its screens), right-click for its automatic place. Reset layout puts them all back; Edit on 2nd screen, or Edit layout on the second screen's row of buttons, does it on the second screen itself (by touch: one finger moves a window, two fingers size it; Next screen moves the picked one to another monitor).\n" +
+            "- By touch on this window: a tap clicks, a long press goes back, dragging up or down scrolls. Touches never reach the game.\n" +
+            "- On the window, clicks and the wheel work on the screens as on the HUD. The screens read your ship from the seat you're in.\n" +
+            "- Camera and Target View pictures and images from files show only in game; their frame and a note show on the second screen. It needs a monitor besides the game's: without one it stays closed, and opens by itself once another is connected. Not available on Linux."),
+
         ("THE HUD TAB",
             "HUD panels are apps drawn flat on your HUD, apart from the seat's virtual screens: they show whenever you sit in a seat, in first or third person, with or without the virtual screens.\n" +
             "- Laid out like the Screens tab. HUD panels on switches them all; the tick box beside each panel under the preview shows or hides that one.\n" +

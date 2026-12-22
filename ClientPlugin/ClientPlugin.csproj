@@ -319,4 +319,25 @@
     <Message Condition="'$(PluginDirectory)' != ''" Importance="high"
              Text="Deployed the $(TargetFramework) build to &quot;$(PluginDirectory)&quot;" />
   </Target>
+  <!-- The second screen's window (WinForms / GDI+): in the .NET Framework for Legacy, the Windows Desktop runtime for
+       Interim (Pulsar's Interim.runtimeconfig.json loads Microsoft.WindowsDesktop.App) -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+  <!-- Linux has neither: there Pulsar defines LINUX and the window is left out (SecondScreen.Available).
+       -p:LinuxBuild=true builds that way on Windows, to check the plugin compiles without WinForms. -->
+  <PropertyGroup>
+    <LinuxBuild Condition="'$(LinuxBuild)' == '' And !$([MSBuild]::IsOSPlatform('Windows'))">true</LinuxBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LinuxBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' And '$(LinuxBuild)' != 'true'">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <!-- Space Engineers only runs on Windows -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
 </Project>

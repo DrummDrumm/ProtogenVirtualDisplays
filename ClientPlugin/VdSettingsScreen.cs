@@ -18,7 +18,7 @@ namespace ProtogenVirtualDisplays;
 /// <summary>
 /// The settings window: Pulsar's Config button for the plugin, or Ctrl+Alt+V in game. Changes apply at once and are
 /// written to VirtualDisplays.ini when it closes. Laid out like the other Protogen Systems plugins' windows: tabs across
-/// the top (General, Screens, HUD, Help), Defaults and Close at the bottom. The Screens tab is in VdSettingsDesk.cs, the HUD
+/// the top (General, Screens, HUD, 2nd Screen, Help), Defaults and Close at the bottom. The Screens tab is in VdSettingsDesk.cs, the HUD
 /// tab in VdSettingsHud.cs; both are laid out the same way.
 ///
 /// Screens changes one seat at a time (picked at the top: any cockpit or seat on your ship, or the default desk every seat
@@ -32,8 +32,8 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
     private const float MinBackground = 0.95f;
     private static readonly Vector4 Tint = new Vector4(0.02f, 0.03f, 0.05f, 0.82f);
     private static readonly Vector4 Gold = new Vector4(1f, 0.75f, 0.35f, 1);
-    private static readonly string[] Pages = { "General", "Screens", "HUD", "Help" };
-    private const int HelpPage = 3, LayoutPage = 1;
+    private static readonly string[] Pages = { "General", "Screens", "HUD", "2nd Screen", "Help" };
+    private const int HelpPage = 4, LayoutPage = 1;
     private static VdSettingsScreen open;
     private float y, labelX, controlX, controlW, columnTop;
     private int columnStart;
@@ -97,6 +97,8 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
         dragging = resizing = false;
         hudPreview = null;
         hudDragging = hudResizing = false;
+        ssPreview = null;
+        ssDragging = ssResizing = false;
         profileName = null;
         var caption = AddCaption("Protogen Systems - Virtual Displays");
         float top = caption.Position.Y + caption.Size.Y / 2 + 0.02f;
@@ -124,6 +126,7 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
             {
                 case LayoutPage: DeskPage(top); break;
                 case HudPage: HudPageControls(top); break;
+                case SecondPage: SecondPageControls(top); break;
                 case HelpPage: HelpPageControls(top); break;
                 default: GeneralPage(top); break;
             }
@@ -145,6 +148,7 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
             { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(0.15f, 0.042f) });
         string foot = note ?? (page == LayoutPage
             ? "Click a screen to pick it, drag to move it, its corner or the wheel to resize it, arrows to nudge. Screens snap and never overlap."
+            : page == SecondPage ? "Click a screen to pick it, drag to move it, its corner or the wheel to resize it. Click another plugin's window to pick it."
             : page == HudPage ? "Click a panel to pick it, drag to move it, its corner or the wheel to resize it, arrows to nudge. Tick boxes show or hide each one."
             : "Changes apply at once. Ctrl+Alt+V opens this window in game.");
         note = null;
@@ -392,6 +396,11 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
             try { DrawHudPreview(hv); }
             catch (Exception e) { hudPreview = null; Plugin.Log.Throttled("HUD preview failed: " + e.Message); }
         }
+        if (ssPreview is Vector4 sv && ssWork != null)
+        {
+            try { DrawSecondPreview(sv); }
+            catch (Exception e) { ssPreview = null; Plugin.Log.Throttled("second screen preview failed: " + e.Message); }
+        }
         return true;
     }
 
@@ -591,8 +600,8 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
             return;
         }
         bool used = false;
-        try { used = LayoutInput() || HudInput(); }
-        catch (Exception e) { dragging = resizing = hudDragging = hudResizing = false; Plugin.Log.Throttled("layout editor failed: " + e.Message); }
+        try { used = LayoutInput() || HudInput() || SecondInput(); }
+        catch (Exception e) { dragging = resizing = hudDragging = hudResizing = ssDragging = ssResizing = false; Plugin.Log.Throttled("layout editor failed: " + e.Message); }
         if (used) return;
         // the game focuses the first control the first time a page is handled (each RecreateControls), which drew the seat
         // list or the first tick box as picked; nothing is focused until it's clicked

@@ -29,6 +29,7 @@ public class Plugin : IPlugin
         Desk.MakeMaterials();
         Hud.LoadAreas();
         Api.HudAreasVanilla.Load();
+        SecondScreen.Load();
     }
 
     private bool drawPatched;
@@ -56,6 +57,7 @@ public class Plugin : IPlugin
         try
         {
             VdSettingsScreen.CheckHotkey();
+            SecondScreen.Update();
             if (MySession.Static == null) return;
             ChatLog.Enabled = VdConfig.Current.ShowFilteredChat;
             ReactorLcd.Update();
@@ -78,6 +80,7 @@ public class Plugin : IPlugin
         VdCursor.Dispose();
         Hud.UnloadAreas();
         StarMapSignal.Unload();
+        SecondScreen.Unload();
     }
 
     internal static class Log
@@ -120,7 +123,10 @@ internal static class GamePlayDrawPatch
         if (!__result) return;
         try
         {
-            if (MySession.Static == null || MyHud.CutsceneHud) { DeskCamera.Clear(); return; }
+            if (MySession.Static == null) { DeskCamera.Clear(); return; }
+            // the second screen's window is on another monitor: kept up to date whatever covers the game's own screen
+            SecondScreen.Draw();
+            if (MyHud.CutsceneHud) { DeskCamera.Clear(); return; }
             // the Star Map mod's full-screen map, or a game window over the game (the pause menu, the 3D Star Map plugin's full
             // map, the terminal): hidden as for the dock camera, so they don't cover it and no clicks land on them
             if (StarMapSignal.MapOpen || UnderMenu) { Desk.Hide(); DeskCamera.Clear(); return; }

@@ -140,9 +140,9 @@ internal static class Desk
     private static double hitFocal;
     private static Rectangle hitFull;
 
-    // the screens the cursor works on: cameras, the ship apps, and other plugins' apps when one of them takes the wheel
+    // the screens the cursor works on: cameras, the ship apps, and other plugins' apps when one of them takes the wheel or clicks
     private static bool Fresh(int i) => frame - slots[i].HitFrame <= 10 && (DeskCamera.IsGroup(slots[i].App) || DeskCamera.Block(slots[i].App) != null || ShipApps.Is(slots[i].App)
-        || (VdApi.HasWheel && !string.IsNullOrEmpty(slots[i].App) && !Own(slots[i].App)));
+        || ((VdApi.HasWheel || VdApi.HasClick) && !string.IsNullOrEmpty(slots[i].App) && !Own(slots[i].App)));
 
     /// <summary>The thing to click at a point of a screen (its own pixels), the topmost first.</summary>
     public static bool ZoneAt(int slot, float x, float y, out VdCanvas.ClickZone zone)
@@ -152,6 +152,15 @@ internal static class Desk
             if (zones[i].Rect.Contains(new Vector2(x, y))) { zone = zones[i]; return true; }
         zone = default;
         return false;
+    }
+
+    /// <summary>What the mouse wheel does at a point of a screen (its own pixels), the topmost first; null: nothing.</summary>
+    public static Action<int> WheelAt(int slot, float x, float y)
+    {
+        var wheels = slots[slot].Under.Wheels;
+        for (int i = wheels.Count - 1; i >= 0; i--)
+            if (wheels[i].Rect.Contains(new Vector2(x, y))) return wheels[i].Turn;
+        return null;
     }
 
     /// <summary>A screen with something to click is showing.</summary>
@@ -500,6 +509,116 @@ internal static class Desk
         sl.Over.Replay(x0, y0);
         return true;
     }
+
+    // ------------------------------------------------------------------ the second screen's screens
+
+    /// <summary>The second screen's screens at most, and the slot numbers they draw apps under (after the previews').</summary>
+    public const int SecondSlots = 8, SecondSlot = PreviewSlot + Hud.Slots;
+    private static readonly Slot[] secondSlots = Enumerable.Range(0, SecondSlots).Select(i => new Slot()).ToArray();
+    /// <summary>Another plugin's app on a second-screen screen, as its renderer calls (SpriteRedirect.Capture).</summary>
+    private static readonly VdCanvas[] secondProvided = Enumerable.Range(0, SecondSlots).Select(i => new VdCanvas()).ToArray();
+    private static int secondFrame;
+
+    /// <summary>Counts the second screen's pictures: each app is recorded again every few (or at once when asked).</summary>
+    public static void NextSecondFrame() => secondFrame++;
+
+    /// <summary>
+    /// Second-screen screen k's app at w x h window pixels, recorded again when due, as what the window paints (moved by
+    /// x0, y0). Its own apps are drawn as on the HUD; another plugin's app draws as usual, its renderer calls kept instead
+    /// of drawn. Camera and Target View pictures aren't on the second screen (their frame and a note are). False with no
+    /// seat or no app.
+    /// </summary>
+    public static bool RecordSecond(int k, string app, float x0, float y0, float w, float h, List<SecondOp> into)
+    {
+        if (k < 0 || k >= SecondSlots || string.IsNullOrEmpty(app) || w < 16 || h < 16) return false;
+        var seat = Seat();
+        if (seat == null) return false;
+        var sl = secondSlots[k];
+        bool camera = DeskCamera.IsCamera(app) || app.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase) || app.Equals(TargetKey, StringComparison.OrdinalIgnoreCase);
+        string camStatus = camera ? "The picture shows in game only" : null;
+        int slot = SecondSlot + k;
+        bool own = Own(app);
+        if (sl.App != app || sl.W != w || sl.H != h || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion
+            || secondFrame - sl.RecordedFrame >= 6 || sl.RecordedFrame > secondFrame)
+        {
+            sl.App = app; sl.W = w; sl.H = h; sl.Opacity = 100; sl.CamStatus = camStatus; sl.ThemeVersion = themeVersion; sl.ExtOverlay = false;
+            sl.RecordedFrame = secondFrame;
+            Record(sl, seat, app, w, h, 1f, slot);
+        }
+        // another plugin's app: drawn every time, kept as its renderer calls
+        var got = secondProvided[k];
+        got.Clear();
+        bool provided = false;
+        if (!own && !camera)
+        {
+            SpriteRedirect.Capture = got;
+            try { provided = DrawProvided(seat, app, slot, new Vector4(0, 0, w, h), 1f); }
+            finally { SpriteRedirect.Capture = null; }
+        }
+        sl.Under.Export(into, x0, y0);
+        if (provided) got.Export(into, x0, y0);
+        else if (!own) sl.Missing.Export(into, x0, y0);
+        sl.Over.Export(into, x0, y0);
+        return true;
+    }
+
+    private static readonly Slot[] secondPreviewSlots = Enumerable.Range(0, SecondSlots).Select(i => new Slot()).ToArray();
+
+    /// <summary>
+    /// The 2nd Screen tab's preview: second-screen screen k's app drawn into a rect of the settings window (screen pixels),
+    /// solid, with the second screen's frame, under slot numbers of its own. False with no seat or app.
+    /// </summary>
+    public static bool DrawSecondPreview(int k, string app, float x0, float y0, float w, float h)
+    {
+        if (k < 0 || k >= SecondSlots || string.IsNullOrEmpty(app) || w < 16 || h < 16) return false;
+        var seat = Seat();
+        if (seat == null) return false;
+        var sl = secondPreviewSlots[k];
+        int slot = SecondSlot + SecondSlots + k;
+        bool camera = DeskCamera.IsCamera(app) || app.Equals(DockViewKey, StringComparison.OrdinalIgnoreCase);
+        string camStatus = camera ? "The picture shows in game only" : null;
+        if (sl.App != app || sl.W != w || sl.H != h || sl.CamStatus != camStatus || sl.ThemeVersion != themeVersion
+            || previewFrame - sl.RecordedFrame >= 10 || sl.RecordedFrame > previewFrame)
+        {
+            sl.App = app; sl.W = w; sl.H = h; sl.Opacity = 100; sl.CamStatus = camStatus; sl.ThemeVersion = themeVersion; sl.ExtOverlay = false;
+            sl.RecordedFrame = previewFrame;
+            Record(sl, seat, app, w, h, 1f, slot);
+        }
+        sl.Under.Replay(x0, y0);
+        if (!Own(app) && !camera && !DrawProvided(seat, app, slot, new Vector4(x0, y0, w, h), 1f)) sl.Missing.Replay(x0, y0);
+        sl.Over.Replay(x0, y0);
+        return true;
+    }
+
+    /// <summary>Forces second-screen screen k to be recorded again at the next picture (a click changed it).</summary>
+    public static void RedrawSecond(int k) { if (k >= 0 && k < SecondSlots) secondSlots[k].RecordedFrame = -1000; }
+
+    /// <summary>The thing to click at a point of second-screen screen k (its own pixels), the topmost first.</summary>
+    public static bool SecondZoneAt(int k, float x, float y, out VdCanvas.ClickZone zone)
+    {
+        zone = default;
+        if (k < 0 || k >= SecondSlots) return false;
+        var zones = secondSlots[k].Under.Zones;
+        for (int i = zones.Count - 1; i >= 0; i--)
+            if (zones[i].Rect.Contains(new Vector2(x, y))) { zone = zones[i]; return true; }
+        return false;
+    }
+
+    /// <summary>What the mouse wheel does at a point of second-screen screen k; null: nothing.</summary>
+    public static Action<int> SecondWheelAt(int k, float x, float y)
+    {
+        if (k < 0 || k >= SecondSlots) return null;
+        var wheels = secondSlots[k].Under.Wheels;
+        for (int i = wheels.Count - 1; i >= 0; i--)
+            if (wheels[i].Rect.Contains(new Vector2(x, y))) return wheels[i].Turn;
+        return null;
+    }
+
+    /// <summary>The seat the screens read their ship from (the one you're in), for the second screen's clicks.</summary>
+    public static MyCockpit SeatNow => Seat();
+
+    /// <summary>An app drawn by this plugin (not by another plugin through the API).</summary>
+    public static bool IsOwn(string app) => Own(app);
 
     // ------------------------------------------------------------------ panels fixed in the cockpit
 
@@ -887,8 +1006,9 @@ internal static class Desk
         c.FadeFills(appFrom, opacity <= 0 ? 0 : 0.25f + 0.75f * opacity, W, H);
         // a thin frame, so the screen's edge reads against the cockpit: the player's colour for screens or HUD panels, or none
         var o = sl.Over;
-        var edge = Frames.Color(index >= Slots ? VdConfig.Current.HudFrame : VdConfig.Current.DeskFrame);
-        if (edge.HasValue)
+        var edge = Frames.Color(index >= SecondSlot ? VdConfig.Current.SecondFrame : index >= Slots ? VdConfig.Current.HudFrame : VdConfig.Current.DeskFrame);
+        // on the second screen itself the window draws the frame (SecondScreenHub.DrawFrame), in the same colour
+        if (edge.HasValue && !(index >= SecondSlot && index < SecondSlot + SecondSlots))
         {
             float e = Math.Max(1, W / 256);
             o.Rect(0, 0, W, e, edge.Value); o.Rect(0, H - e, W, e, edge.Value);

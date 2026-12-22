@@ -233,6 +233,31 @@ The log line for camera feeds is now *Virtual screen camera feeds ready.*
 - [ ] **Details:** DETAILS on a few apps: the tabs make sense for the panel, readings match the terminal, pages turn, and the text is readable at your screen size (flat and curved).
 - [ ] **Switches:** ON/OFF, battery mode, tank stockpile, vent, door, connector, gear and antenna change the block. ALL OFF asks "SURE? OFF" first. On a server, blocks that aren't yours don't switch.
 - [ ] **After leaving the seat** and coming back, and after changing a screen's app, the screen shows the right thing.
+## Second screen (added 2026-12-21)
+
+Needs two monitors. Do it with Virtual Displays alone, then with the 3D Star Map, Damage Control and Docking Solutions second screens on.
+
+- [ ] **On its own:** 2nd Screen tab, Second screen on: a window fills the other monitor; with no screens it says how to add them. Add screen, pick an app: it shows in the preview and on the window within a second.
+- [ ] **Hidden on its own:** with no other second screen on, the row of buttons is still there; the window's close button or its button in the row hides it, and its button brings it back (Fill its place on and off).
+- [ ] **One monitor:** with Second screen on, no window and no row of buttons open, and the tab says "Needs a second monitor" for this window and for the other plugins' that are on; Edit on 2nd screen only says it needs one. Connect a second monitor: the window opens by itself within a second or two. Unplug it in play: the window closes, the setting stays on.
+- [ ] **Three monitors:** the Monitor lists (this window's and the other plugins') show Auto and the two monitors without the game. Put this window on one and the map on the other: each has its own row of buttons with only its own windows, and Virtual Displays' row works. The tab shows a button for each monitor and its layout; picking a plugin shows its monitor. Next screen in Edit layout moves a window across, at once.
+- [ ] **The game's monitor:** move the game to another monitor: the windows leave it within a second or two, and the settings stay as they were. Unplug a window's monitor: it joins the others; plugged in again: it goes back.
+- [ ] **Panels from other plugins:** with one loaded, it is in Plugins on it, with Turn on / off, Hide / Show, Share and Monitor working.
+- [ ] **Editing:** drag, resize (corner and wheel), arrows and Remove change the window at once; Copy the HUD brings the HUD panels over; tick boxes hide one screen.
+- [ ] **Apps:** ship apps, Comms, Route info and the map's app read right on the window (text lines up, nothing spills out of its screen); camera screens show their frame and "The picture shows in game only".
+- [ ] **Clicks:** on the window, a ship app's keys open DETAILS, right click goes back, the wheel scrolls Comms; a click on another plugin's app reaches it.
+- [ ] **Out of a seat:** the screens' outlines and "Sit in a cockpit or seat"; back in a seat they fill again.
+- [ ] **Shared monitor:** with the map on, this window sits in the column beside the map with the others; Share changes its width; the row of buttons at the top hides and shows it, and the tab's Show it brings it back.
+- [ ] **Managing the others:** in the preview, click the map, Damage Control and Docking: Turn off / on, Hide / Show, Share and (map) Others' side change them and their own settings show the same after a restart.
+- [ ] **Placing by hand:** in the preview drag each window's edge, corner and middle (Virtual Displays' off its screens): the windows on the second screen follow when the mouse comes up; edges snap to each other. Right-click: back in its automatic place. Reset layout: all back. Damage Control's 2nd Screen tab shows the same boxes.
+- [ ] **Edit layout on the second screen:** its button at the right of the row (and Edit on 2nd screen in the tab) puts boxes over the monitor; drag and size them there; Done or Esc ends it; the game keeps running.
+- [ ] **Touch in Edit layout:** seated and flying, drag a window with one finger: it follows without jumping and the ship doesn't turn. Two fingers on a window: it widens and heightens as they spread. A double tap: its automatic place.
+- [ ] **Touch on the windows:** tap, long press and drag on Virtual Displays' screens (click, back, scroll), and touch the button row and the other plugins' windows: the ship never turns and the game keeps the focus.
+- [ ] **Borders:** each window has a thin border with corner brackets, each Virtual Displays screen one in its Frame colour (none with Frame off); nothing important is cut off at the edges.
+- [ ] **Docking hidden until needed** (its setting, or Hide until needed in the tab): its button says AUTO and the others use its space; near a connector the window opens by itself, and goes a few seconds after leaving.
+- [ ] **Shared means filling:** with Fill its place off in Virtual Displays and Damage Control, turn the map on: both windows fill their places (no floating windows); map off again: back to normal windows.
+- [ ] **Fill its place** off: a normal window you move; on again: back in its place. Dragged onto the monitor with the game, it goes back to its own once let go.
+- [ ] **Leaving the world** closes the window; the next world opens it again. The game's frame rate stays as it was with the window up.
 
 ## Script screens: tags and Custom Data (added 2026-11-28)
 

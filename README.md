@@ -240,6 +240,25 @@ to the settings file when the window closes. It has four tabs, laid out like the
   Faint means hidden right now; dashed means it only comes up for a while (a picture-in-picture).
   Drag another plugin's outline, or its corner, to move or resize it from here, for plugins that allow it. In a seat,
   each panel in the preview shows its app as it looks on the HUD.
+- **2nd Screen:** a window on another monitor with screens of its own (up to 8), laid out like the HUD tab. **Second
+  screen on** opens it whenever you're in a world. It joins the Protogen second screen shared with the 3D Star Map,
+  Damage Control, Docking Solutions and the Route Planner: the map lays out the monitor and gives this window a column beside it (its
+  **Share**), with a row of buttons across the top to show or hide each plugin's window. With several
+  monitors, each window has its own **Monitor** setting (Auto: with the others), each monitor in use has its own row of
+  buttons, and buttons above the preview pick which one it shows. Nothing opens on the monitor the game is on, and the
+  list leaves it out. The preview is the monitor as laid out: the other plugins' windows in blue (click one to pick it: switch it on or off, show or hide it, its share, and
+  for the map the others' side), this window in amber with each screen's app drawn as it looks there. Drag a screen to
+  move it, its corner or the wheel to resize it, arrows to nudge; **Add screen**, **Remove**, **Copy the HUD**, the
+  monitor, **Fill its place** (off: a normal window; on a shared screen every window fills its place) and the **Frame**.
+  Every window can also be placed by hand: drag a window's edge or corner in the preview to size it, inside it to move it
+  (this window: off its screens), the wheel to scale another plugin's, right-click for its automatic place; **Reset
+  layout** puts them all back. **Edit on 2nd screen** (or **Edit layout** on the second screen's own row of buttons) does
+  the same on the second screen itself, also by touch: one finger moves a window, two fingers size it, and
+  **Next screen** moves the picked one to another monitor. On this window a tap
+  clicks, a long press goes back and dragging up or down scrolls; touches never reach the game. The layout is shared, so Damage Control's 2nd Screen tab shows and changes it too. On the window, clicks and the wheel work on the
+  screens as on the HUD. Its screens are drawn as plain shapes and text with Windows' own fonts: camera and Target View
+  pictures, and images from files, show only in game. Its close button hides it (its button in the row brings it back). It needs a
+  monitor besides the game's: without one it stays closed and the setting is kept, so it opens by itself once another is connected. Not on Linux.
 - **Help:** short instructions for getting started, every seat its own, the Screens and HUD tabs, the apps, distance and drawing,
   camera feeds and frame rate, the other plugins, the keys and commands, and what to check when something's wrong.
 
@@ -352,6 +371,11 @@ from `Directory.Build.props`, the same as the other Protogen Systems plugins.
 
 ## Changelog
 
+- **Next:**
+  - **2nd Screen** tab: a second-screen window with its own screens, beside the 3D Star Map's, Damage Control's and
+    Docking Solutions' on one monitor, and a preview that sets up all of their windows: places and sizes by hand, Reset
+    layout, and Edit layout on the second screen itself, by mouse or touch (two fingers size a window). The windows and
+    screens there have borders in one style (second-screen hub version 4).
 - **1.1.0:**
   - HUD tab: **Transparent panels** (replaces the Background slider) drops the panels' backing and fades the apps' own
     dark boxes; a **Frame** option for HUD panels and virtual screens (the theme's, none, or a colour); a larger preview.

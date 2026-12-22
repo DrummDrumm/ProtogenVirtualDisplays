@@ -49,6 +49,16 @@ internal sealed class VdSettings
     public bool HudTransparent;
     /// <summary>The thin frame round each screen (DeskFrame) and HUD panel (HudFrame): a key of <see cref="Frames"/>.</summary>
     public string DeskFrame = "theme", HudFrame = "theme";
+    /// <summary>
+    /// The second screen: a window on another monitor with screens of its own (SecondScreen). On, its screens (as Hud.Format
+    /// writes them: X and Y fractions of the window, W a fraction of its height), the monitor picked ("" = automatic: the
+    /// first that isn't the main one), its share of the monitor beside the 3D Star Map (percent), whether it fills its place
+    /// without a border (else a normal window you move), and the frame round each screen.
+    /// </summary>
+    public bool SecondOn;
+    public string Second = "", SecondMonitor = "", SecondFrame = "theme";
+    public int SecondShare = 40;
+    public bool SecondFill = true;
 
     public VdSettings Copy() => (VdSettings)MemberwiseClone();
 }
@@ -109,7 +119,8 @@ internal static class VdConfig
     public static void ResetDefaults()
     {
         var c = Current;
-        current = new VdSettings { Seats = c.Seats, DeskProfiles = c.DeskProfiles, HudOn = c.HudOn, Hud = c.Hud, HudProfiles = c.HudProfiles, HudProfile = c.HudProfile, HudOpacity = c.HudOpacity, HudTransparent = c.HudTransparent, HudFrame = c.HudFrame };
+        current = new VdSettings { Seats = c.Seats, DeskProfiles = c.DeskProfiles, HudOn = c.HudOn, Hud = c.Hud, HudProfiles = c.HudProfiles, HudProfile = c.HudProfile, HudOpacity = c.HudOpacity, HudTransparent = c.HudTransparent, HudFrame = c.HudFrame,
+            SecondOn = c.SecondOn, Second = c.Second, SecondMonitor = c.SecondMonitor, SecondShare = c.SecondShare, SecondFill = c.SecondFill, SecondFrame = c.SecondFrame };
         Version++;
         Save();
     }
@@ -156,6 +167,12 @@ internal static class VdConfig
             W(sb, "DeskFrame", s.DeskFrame);
             W(sb, "HudProfile", s.HudProfile);
             W(sb, "HudProfiles", s.HudProfiles);
+            W(sb, "SecondOn", s.SecondOn ? "true" : "false");
+            W(sb, "Second", s.Second);
+            W(sb, "SecondMonitor", s.SecondMonitor);
+            W(sb, "SecondShare", s.SecondShare.ToString(CultureInfo.InvariantCulture));
+            W(sb, "SecondFill", s.SecondFill ? "true" : "false");
+            W(sb, "SecondFrame", s.SecondFrame);
             Directory.CreateDirectory(Folder);
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, sb.ToString());
@@ -203,6 +220,12 @@ internal static class VdConfig
                 case "deskframe": s.DeskFrame = Frames.Has(v) ? v.ToLowerInvariant() : "theme"; break;
                 case "hudprofile": s.HudProfile = v; break;
                 case "hudprofiles": s.HudProfiles = v; break;
+                case "secondon": s.SecondOn = B(v, s.SecondOn); break;
+                case "second": s.Second = v; break;
+                case "secondmonitor": s.SecondMonitor = v; break;
+                case "secondshare": s.SecondShare = (int)Clamp(F(v, s.SecondShare), 10, 70); break;
+                case "secondfill": s.SecondFill = B(v, s.SecondFill); break;
+                case "secondframe": s.SecondFrame = Frames.Has(v) ? v.ToLowerInvariant() : "theme"; break;
                 default: continue;
             }
             n++;

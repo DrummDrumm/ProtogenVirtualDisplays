@@ -87,7 +87,7 @@ internal sealed class VdCanvas
     private readonly List<Cmd> cmds = new List<Cmd>();
     private static readonly Dictionary<string, float> lineHeights = new Dictionary<string, float>();
 
-    public void Clear() { cmds.Clear(); Zones.Clear(); OffsetY = 0; }
+    public void Clear() { cmds.Clear(); Zones.Clear(); Wheels.Clear(); OffsetY = 0; }
 
     /// <summary>Somewhere to click: what a press does from the seat, and a name to show over it (null: none).</summary>
     internal struct ClickZone
@@ -100,6 +100,9 @@ internal sealed class VdCanvas
 
     /// <summary>What was drawn to be clicked since the last clear; a later one lies over an earlier one.</summary>
     public readonly List<ClickZone> Zones = new List<ClickZone>();
+
+    /// <summary>Where the mouse wheel does something, and what one notch does (+1 up, -1 down); a later one lies over an earlier one.</summary>
+    public readonly List<(RectangleF Rect, Action<int> Turn)> Wheels = new List<(RectangleF, Action<int>)>();
 
     /// <summary>Moves what's drawn from now on down by this much (room for a strip above it).</summary>
     public float OffsetY;
@@ -205,6 +208,105 @@ internal sealed class VdCanvas
         }
     }
 
+    // ------------------------------------------------------------------ the second screen (SecondScreen): drawn with GDI+
+
+    /// <summary>A renderer call another plugin's app made while <see cref="SpriteRedirect.Capture"/> was this canvas: kept as it came (colours already premultiplied).</summary>
+    public void RawSprite(string texture, RectangleF rect, Color color, float rotation) =>
+        cmds.Add(new Cmd { Tex = texture, Rect = rect, Color = color, Rotation = rotation });
+
+    public void RawText(string font, Vector2 at, Color color, string text, float scale) =>
+        cmds.Add(new Cmd { IsText = true, Tex = font, Rect = new RectangleF(at.X, at.Y, scale, 0), Color = color, Text = text, Align = Align.Left });
+
+    /// <summary>
+    /// What's recorded, for the second screen's window to paint with GDI+, moved by (dx, dy): plain shapes (squares,
+    /// circles, rings, triangles), text (placed and measured with the game's fonts, so it lines up as on the HUD) and clips.
+    /// Pictures (camera feeds, textures from files) aren't drawn there.
+    /// </summary>
+    public void Export(List<SecondOp> into, float dx, float dy)
+    {
+        foreach (var c in cmds)
+        {
+            switch (c.Kind)
+            {
+                case Kind.PushClip:
+                    into.Add(new SecondOp { Kind = SecondOp.KindClip, X = c.Rect.X + dx, Y = c.Rect.Y + dy, W = c.Rect.Width, H = c.Rect.Height });
+                    continue;
+                case Kind.PopClip:
+                    into.Add(new SecondOp { Kind = SecondOp.KindUnclip });
+                    continue;
+                case Kind.LcdSprite:
+                {
+                    byte shape = ShapeOf(c.Tex);
+                    if (shape == SecondOp.None || c.Color.A == 0) continue;
+                    float w = c.Rect.Width * 2, h = c.Rect.Height * 2;
+                    into.Add(new SecondOp { Kind = SecondOp.KindShape, Shape = shape, X = c.Rect.X - w / 2 + dx, Y = c.Rect.Y - h / 2 + dy, W = w, H = h,
+                        Rot = (float)Math.Atan2(c.Right.Y, c.Right.X), Argb = Straight(c.Color) });
+                    continue;
+                }
+                case Kind.LcdText:
+                {
+                    if (c.Color.A == 0 || string.IsNullOrEmpty(c.Text)) continue;
+                    string font = MyStringHash.TryGet(c.Font).String ?? "White";
+                    float w = Measure(font, c.Text, c.Rect.Width);
+                    float x = c.Rect.X + dx - (c.Justify == MyRenderTextAlignmentEnum.Align_Center ? w / 2 : c.Justify == MyRenderTextAlignmentEnum.Align_Right ? w : 0);
+                    into.Add(new SecondOp { Kind = SecondOp.KindText, X = x, Y = c.Rect.Y + dy, W = w, H = LineHeight(font) * c.Rect.Width, Text = c.Text,
+                        Mono = font.IndexOf("mono", StringComparison.OrdinalIgnoreCase) >= 0, Argb = Straight(c.Color) });
+                    continue;
+                }
+            }
+            if (c.Color.A == 0) continue;
+            if (c.IsText)
+            {
+                if (string.IsNullOrEmpty(c.Text)) continue;
+                float w = Measure(c.Tex, c.Text, c.Rect.Width);
+                float x = c.Rect.X + dx - (c.Align == Align.Center ? w / 2 : c.Align == Align.Right ? w : 0);
+                into.Add(new SecondOp { Kind = SecondOp.KindText, X = x, Y = c.Rect.Y + dy, W = w, H = LineHeight(c.Tex) * c.Rect.Width, Text = c.Text,
+                    Mono = (c.Tex ?? "").IndexOf("mono", StringComparison.OrdinalIgnoreCase) >= 0, Argb = Straight(c.Color) });
+            }
+            else
+            {
+                byte shape = ShapeOf(c.Tex);
+                if (shape == SecondOp.None) continue;
+                into.Add(new SecondOp { Kind = SecondOp.KindShape, Shape = shape, X = c.Rect.X + dx, Y = c.Rect.Y + dy, W = c.Rect.Width, H = c.Rect.Height,
+                    Rot = c.Rotation, Argb = Straight(c.Color) });
+            }
+        }
+    }
+
+    /// <summary>The plain shapes the window can draw, by texture (the game's own sprite textures and the LCD sprite names).</summary>
+    private static byte ShapeOf(string tex)
+    {
+        if (string.IsNullOrEmpty(tex)) return SecondOp.None;
+        string t = tex.ToLowerInvariant();
+        if (t.Contains("blank") || t.Contains("squaresimple") || t.EndsWith("white.dds") || t == "square") return SecondOp.Square;
+        if (t.Contains("circle_hollow") || t.Contains("circlehollow")) return SecondOp.Ring;
+        if (t.Contains("semicircle")) return SecondOp.None;
+        if (t.Contains("circle")) return SecondOp.Circle;
+        if (t.Contains("right_triangle") || t.Contains("righttriangle")) return SecondOp.RightTriangle;
+        if (t.Contains("triangle")) return SecondOp.Triangle;
+        return SecondOp.None;
+    }
+
+    /// <summary>A premultiplied colour as straight ARGB (one that isn't premultiplied, an LCD's, is kept as it is).</summary>
+    private static uint Straight(Color c)
+    {
+        int a = c.A, r = c.R, g = c.G, b = c.B;
+        if (a > 0 && a < 255 && r <= a && g <= a && b <= a) { r = r * 255 / a; g = g * 255 / a; b = b * 255 / a; }
+        return (uint)a << 24 | (uint)r << 16 | (uint)g << 8 | (uint)b;
+    }
+
+    private static float LineHeight(string font)
+    {
+        font = font ?? "White";
+        if (!lineHeights.TryGetValue(font, out var lh))
+        {
+            lh = MyFontDefinition.MeasureStringRaw(font, "Ag", 1f).Y;
+            if (lh <= 0) lh = 30f;
+            lineHeights[font] = lh;
+        }
+        return lh;
+    }
+
     /// <summary>How many draw calls are recorded so far (to fade only what comes after).</summary>
     public int Count => cmds.Count;
 
@@ -286,12 +388,20 @@ internal static class SpriteRedirect
     public static void Patch(Harmony harmony)
     {
         var prefix = new HarmonyMethod(typeof(SpriteRedirect).GetMethod(nameof(Prefix), BindingFlags.Static | BindingFlags.NonPublic));
+        // the calls an app draws with also go to the second screen's capture (each its own prefix: no argument array per call)
+        var capture = new Dictionary<string, string>
+        {
+            ["DrawSprite"] = nameof(SpritePrefix), ["DrawSpriteExt"] = nameof(SpriteExtPrefix), ["DrawSpriteAtlas"] = nameof(AtlasPrefix),
+            ["DrawString"] = nameof(StringPrefix), ["DrawStringAligned"] = nameof(AlignedPrefix),
+            ["SpriteScissorPush"] = nameof(PushPrefix), ["SpriteScissorPop"] = nameof(PopPrefix),
+        };
         int n = 0;
         foreach (var m in typeof(MyRenderProxy).GetMethods(BindingFlags.Static | BindingFlags.Public))
         {
             if (!(m.Name.StartsWith("Draw") || m.Name.StartsWith("SpriteScissor"))) continue;
             if (m.IsGenericMethodDefinition || !m.GetParameters().Any(p => p.Name == "targetTexture" && p.ParameterType == typeof(string))) continue;
-            try { harmony.Patch(m, prefix: prefix); n++; }
+            var own = capture.TryGetValue(m.Name, out var pn) ? new HarmonyMethod(typeof(SpriteRedirect).GetMethod(pn, BindingFlags.Static | BindingFlags.NonPublic)) : prefix;
+            try { harmony.Patch(m, prefix: own); n++; }
             catch (Exception e) { Plugin.Log.Write("can't move " + m.Name + " onto the panels: " + e.Message); }
         }
         Plugin.Log.Write("panel drawing: " + n + " renderer calls moved while an app draws");
@@ -450,8 +560,91 @@ internal static class SpriteRedirect
             __result = VRageRender.MyObjectPoolManager.Allocate<VRage.Render11.Sprites.MySpriteMessageData>();
     }
 
+    /// <summary>
+    /// While set (game thread, the second screen recording another plugin's app), the renderer calls meant for the display
+    /// are kept in this canvas instead of drawn: the window paints them.
+    /// </summary>
+    [ThreadStatic] public static VdCanvas Capture;
+
     private static void Prefix(ref string targetTexture)
     {
         if (Target != null && targetTexture == null) targetTexture = Target;
     }
+
+    /// <summary>True: a call for the display while capturing, to be kept instead of drawn. Otherwise it moves onto a panel as Prefix does.</summary>
+    private static bool Captured(ref string targetTexture)
+    {
+        if (targetTexture == null && Capture != null) return true;
+        if (Target != null && targetTexture == null) targetTexture = Target;
+        return false;
+    }
+
+    private static bool SpritePrefix(string texture, ref RectangleF destination, Color color, float rotation, ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        try { Capture.RawSprite(texture, destination, color, rotation); } catch { }
+        return false;
+    }
+
+    private static bool SpriteExtPrefix(string texture, ref RectangleF destination, Color color, ref Vector2 rightVector, ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        try { Capture.RawSprite(texture, destination, color, (float)Math.Atan2(rightVector.Y, rightVector.X)); } catch { }
+        return false;
+    }
+
+    private static bool AtlasPrefix(string texture, Vector2 position, Vector2 rightVector, Vector2 scale, Color color, Vector2 halfSize, ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        try { Capture.LcdSprite(texture, position, halfSize * scale, rightVector, color); } catch { }
+        return false;
+    }
+
+    private static bool StringPrefix(int fontIndex, Vector2 screenCoord, Color colorMask, string text, float screenScale, ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        try { Capture.RawText(MyStringHash.TryGet(fontIndex).String ?? "White", screenCoord, colorMask, text, screenScale); } catch { }
+        return false;
+    }
+
+    private static bool AlignedPrefix(int fontIndex, Vector2 screenCoord, Color colorMask, string text, float screenScale, int textureWidthinPx,
+                                      MyRenderTextAlignmentEnum align, ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        try { Capture.LcdText(fontIndex, screenCoord, colorMask, text, screenScale, textureWidthinPx, align); } catch { }
+        return false;
+    }
+
+    private static bool PushPrefix(Rectangle screenRectangle, ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        Capture.PushClip(new RectangleF(screenRectangle.X, screenRectangle.Y, screenRectangle.Width, screenRectangle.Height));
+        return false;
+    }
+
+    private static bool PopPrefix(ref string targetTexture)
+    {
+        if (!Captured(ref targetTexture)) return true;
+        Capture.PopClip();
+        return false;
+    }
+}
+
+/// <summary>
+/// One thing for the second screen's window to paint (GDI+), in window pixels; plain values only, so the window's thread
+/// never touches the game's types.
+/// </summary>
+internal struct SecondOp
+{
+    public const byte KindShape = 0, KindText = 1, KindClip = 2, KindUnclip = 3;
+    public const byte None = 0, Square = 1, Circle = 2, Ring = 3, Triangle = 4, RightTriangle = 5;
+    public byte Kind;
+    /// <summary>A shape's kind (Square...).</summary>
+    public byte Shape;
+    /// <summary>A shape's box, turned Rot radians round its centre; text: its top-left, its width with the game's font and its line height.</summary>
+    public float X, Y, W, H, Rot;
+    /// <summary>Straight (not premultiplied) ARGB.</summary>
+    public uint Argb;
+    public string Text;
+    public bool Mono;
 }

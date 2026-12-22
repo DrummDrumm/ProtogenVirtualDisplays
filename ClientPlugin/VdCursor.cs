@@ -71,6 +71,13 @@ internal static class VdCursor
                 return;
             }
             SetScreen(slot);
+            // the wheel scrolls the list under the mouse
+            if (turn != 0 && Desk.WheelAt(slot, x, y) is Action<int> scroll && SharedCursor.Claim(Owner))
+            {
+                scroll(Math.Sign(turn));
+                Desk.Redraw(slot);
+                return;
+            }
             if (input.IsNewRightMousePressed())
             {
                 if (SharedCursor.Claim(Owner) && ShipNav.Back(seat, slot, app)) { SetKey((-1, default, null)); Desk.Redraw(slot); }
