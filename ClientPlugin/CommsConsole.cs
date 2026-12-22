@@ -22,6 +22,7 @@ namespace ProtogenVirtualDisplays;
 /// antennas, beacons) on a patch bay with their broadcast range, the signals the ship can hear (other antennas and
 /// beacons in range, with distance and relation), the chat traffic, and a terminal log of what changed (signals found
 /// and lost, transmitters switched, laser links, docking, hull damage, messages). Read only: nothing is switched or sent.
+/// On a virtual screen the mouse picks which messages and signals are listed, and the wheel scrolls the lists.
 /// </summary>
 internal static class CommsConsole
 {
@@ -88,6 +89,17 @@ internal static class CommsConsole
         public double PopAt = -100;
         public bool PopBad;
     }
+
+    /// <summary>What one screen's lists show: which channel and relation (-1 all), and how many rows they're scrolled by.</summary>
+    internal sealed class View
+    {
+        public int Channel = -1, Relation = -1, ChatTop, SigTop, LogUp;
+        /// <summary>The newest message when last drawn: later ones don't move a scrolled list.</summary>
+        public DateTime Newest;
+    }
+
+    /// <summary>The view of the virtual screen being drawn; null (an LCD): everything, from the top.</summary>
+    private static View Shown => ScreenUi.Now?.Comms;
 
     internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
 
@@ -281,6 +293,12 @@ internal static class CommsConsole
         if (first) Add(d, "Signals: " + d.Sigs.Count + " in range", 0);
     }
 
+    /// <summary>The messages kept to scroll back through.</summary>
+    private const int Keep = 200;
+
+    /// <summary>A message's button: 0 global, 1 faction, 2 private, -1 none (Docking Control's calls).</summary>
+    private static int ChannelOf(Msg m) => m.Channel == "DOCK" ? -1 : m.Channel == "FACTION" ? 1 : m.Channel == "PRIVATE" ? 2 : 0;
+
     private static List<MyUnifiedChatItem> history = new List<MyUnifiedChatItem>();
 
     private static void Chat(Data d, double now)
@@ -315,7 +333,7 @@ internal static class CommsConsole
             msgs.Add(new Msg { At = c.At, From = c.From, Text = c.Text, Channel = "DOCK", Out = c.Pilot, Level = c.Level });
         }
         msgs.Sort((a, b) => b.At.CompareTo(a.At));
-        if (msgs.Count > 40) msgs.RemoveRange(40, msgs.Count - 40);
+        if (msgs.Count > Keep) msgs.RemoveRange(Keep, msgs.Count - Keep);
         // new since last read
         bool firstRead = d.LastMsg == DateTime.MinValue;
         for (int i = msgs.Count - 1; i >= 0; i--)
@@ -332,7 +350,7 @@ internal static class CommsConsole
         else if (firstRead) d.LastMsg = DateTime.UtcNow; // the game's chat history is stamped in UTC
         d.Chat.Clear(); d.Chat.AddRange(msgs);
         Array.Clear(d.ChanCount, 0, 3);
-        foreach (var m in msgs) if (m.Channel != "DOCK") d.ChanCount[m.Channel == "FACTION" ? 1 : m.Channel == "PRIVATE" ? 2 : 0]++;
+        foreach (var m in msgs) if (ChannelOf(m) is int ch && ch >= 0) d.ChanCount[ch]++;
     }
 
     private static void Pop(Data d, string title, string type, string from, string text, bool bad, double now)
@@ -395,6 +413,21 @@ internal static class CommsConsole
         pen.Text(s, x + w / 2, y + 7, 10, lit ? Wh : CM, Align.Center, false);
     }
 
+    /// <summary>A chip that picks what a list shows: lit when it has any, or, once one is picked, only that one, framed.</summary>
+    private static void Pick(Pen pen, float x, float y, float w, string s, int count, int i, int picked, Action press, Color? col = null)
+    {
+        Chip(pen, x, y, w, s + " " + count, picked < 0 ? count > 0 : picked == i, col);
+        if (picked == i) pen.Box(x - 4, y - 4, x + w + 4, y + 28, 2, Wh);
+        (pen.P as Cockpit.IZones)?.Press(pen.X + (x - 4) * pen.K, pen.Y + (y - 4) * pen.K, (w + 8) * pen.K, 32 * pen.K, press);
+    }
+
+    /// <summary>The wheel over this part of the console.</summary>
+    private static void Wheel(Pen pen, float x0, float y0, float x1, float y1, Action<int> turn) =>
+        (pen.P as Cockpit.IZones)?.Wheel(pen.X + x0 * pen.K, pen.Y + y0 * pen.K, (x1 - x0) * pen.K, (y1 - y0) * pen.K, turn);
+
+    /// <summary>A list's first row, kept on the list.</summary>
+    private static int Top(int top, int count, int rows) => Math.Max(0, Math.Min(count - rows, top));
+
     /// <summary>The comms console into W x H.</summary>
     public static void Draw(IPaint p, Data d, float x0, float y0, float W, float H, double t)
     {
@@ -433,6 +466,7 @@ internal static class CommsConsole
             var tx = i < d.Txs.Count ? d.Txs[i] : null;
             bool on = tx != null && tx.Broadcasting;
             Key(pen, x, y, 36, 38, on, tx != null && !tx.Functional ? Bad : (Color?)null);
+            if (tx != null) ScreenUi.Opens(pen, x, y, 36, 38, Cat.Comms);
             pen.Text(tx?.Code ?? "--", x + 18, y + 9, 12, on ? Wh : tx != null ? C : CD, Align.Center, false);
         }
         if (d.Txs.Count > 8) pen.Text("+" + (d.Txs.Count - 8), x0 + 182, 152, 7, CM);
@@ -450,6 +484,7 @@ internal static class CommsConsole
             if (i >= d.Txs.Count) continue;
             var tx = d.Txs[i];
             Switch(pen, sx, y, tx.Broadcasting);
+            ScreenUi.Opens(pen, sx, y, 24, 16, Cat.Comms);
             pen.Text(Short(tx.Name, 9), sx - 4, y + 4, 7, tx.Functional ? CM : Bad, Align.Right);
             pen.Line(sx + 25, y + 8, bx - 1, 70 + tx.Kind * 30, 1.2f, tx.Broadcasting ? C : CD);
             // a radio antenna also receives
@@ -540,9 +575,12 @@ internal static class CommsConsole
         float popH = 120, bottom = pop ? y1 - popH - 26 : y1 - 30;
         int room = (int)((bottom - (y0 + 20)) / lh);
         int events = Math.Max(0, room - lines.Count - 1);
-        int start = Math.Max(0, d.Log.Count - events);
-        for (int i = start; i < d.Log.Count; i++) lines.Add(d.Log[i]);
-        lines.Add(new Line((int)(t * 2) % 2 == 0 ? "> _" : ">", 0));
+        var v = Shown ?? new View();
+        v.LogUp = Top(v.LogUp, d.Log.Count, events);
+        Wheel(pen, x0, y0, x1, y1, up => v.LogUp = Math.Max(0, v.LogUp + 3 * up));
+        int start = Math.Max(0, d.Log.Count - events - v.LogUp);
+        for (int i = start; i < d.Log.Count - v.LogUp; i++) lines.Add(d.Log[i]);
+        lines.Add(v.LogUp > 0 ? new Line("> " + v.LogUp + " newer below", 2) : new Line((int)(t * 2) % 2 == 0 ? "> _" : ">", 0));
         for (int i = 0; i < lines.Count && i < room + 1; i++)
         {
             var l = lines[i];
@@ -589,12 +627,12 @@ internal static class CommsConsole
         pen.Line(x0, hy + 10, x1, hy + 10, 1, CD);
     }
 
-    private static void Scroll(Pen pen, float x, float y, int rows, int shown, int total)
+    private static void Scroll(Pen pen, float x, float y, int rows, int top, int total)
     {
         float h = rows * 19;
         pen.Line(x, y, x, y + h, 3, CD);
-        float f = total <= shown ? 1 : shown / (float)total;
-        pen.Line(x, y, x, y + Math.Max(10, h * f), 3, C);
+        float bar = total <= rows ? h : Math.Max(10, h * rows / total), at = total <= rows ? 0 : (h - bar) * top / (total - rows);
+        pen.Line(x, y + at, x, y + at + bar, 3, C);
     }
 
     /// <summary>The text size of the table rows: big enough to read on a small cockpit screen.</summary>
@@ -608,10 +646,17 @@ internal static class CommsConsole
         Table(pen, x0, x1, hy, new[] { (cFrom, "FROM", Align.Left), (cTime, "TIME", Align.Left), (cMsg, "MESSAGE", Align.Left), (cCh, "CHANNEL", Align.Right) });
         int msgCols = (int)((cCh - 52 - cMsg) / (Row * 0.65f));
         int fromCols = (int)((cTime - cFrom - 6) / (Row * 0.65f));
-        if (d.Chat.Count == 0) pen.Text("NO TRAFFIC", (x0 + x1) / 2, hy + 40, 10, CD, Align.Center, false);
-        for (int i = 0; i < rows && i < d.Chat.Count; i++)
+        var v = Shown ?? new View();
+        var chat = v.Channel < 0 ? d.Chat : d.Chat.Where(m => ChannelOf(m) == v.Channel).ToList();
+        // scrolled back, the list stays put when messages come in
+        if (v.ChatTop > 0) v.ChatTop += chat.Count(m => m.At > v.Newest);
+        v.Newest = d.LastMsg;
+        v.ChatTop = Top(v.ChatTop, chat.Count, rows);
+        string[] names = { "GLOBAL", "FACTION", "PRIVATE" };
+        if (chat.Count == 0) pen.Text(v.Channel < 0 ? "NO TRAFFIC" : "NO " + names[v.Channel] + " MESSAGES", (x0 + x1) / 2, hy + 40, 10, CD, Align.Center, false);
+        for (int i = 0; i < rows && v.ChatTop + i < chat.Count; i++)
         {
-            var m = d.Chat[i];
+            var m = chat[v.ChatTop + i];
             float ry = hy + 18 + i * 19;
             var col = m.Out ? C : m.Channel == "DOCK" && m.Level == 2 ? Amb : m.Channel == "DOCK" && m.Level == 1 ? Grn : Wh;
             pen.Text(Short((m.Out ? "> " : "") + m.From.ToUpperInvariant(), fromCols), cFrom, ry, Row, col);
@@ -619,13 +664,15 @@ internal static class CommsConsole
             pen.Text(Short(m.Text.Replace('\n', ' '), msgCols), cMsg, ry, Row, col);
             pen.Text(m.Channel, cCh, ry, Row, m.Channel == "FACTION" ? Grn : m.Channel == "PRIVATE" ? Amb : m.Channel == "DOCK" ? Btn : CM, Align.Right);
         }
-        Scroll(pen, x1 - 4, hy + 16, rows, Math.Min(rows, d.Chat.Count), d.Chat.Count);
+        Scroll(pen, x1 - 4, hy + 16, rows, v.ChatTop, chat.Count);
+        Wheel(pen, x0, y, x1, hy + 22 + rows * 19 + 32, up => v.ChatTop = Math.Max(0, v.ChatTop - 2 * up));
         float by = hy + 22 + rows * 19, cw = Math.Min(86, (w - 60) / 3 - 20);
-        string[] names = { "GLOBAL ", "FACTION ", "PRIVATE " };
         for (int i = 0; i < 3; i++)
         {
             float x = x0 + 12 + i * (cw + 30);
-            Chip(pen, x, by, cw, names[i] + d.ChanCount[i], d.ChanCount[i] > 0);
+            int ch = i;
+            // the picked one again: every message
+            Pick(pen, x, by, cw, names[i], d.ChanCount[i], i, v.Channel, () => { v.Channel = v.Channel == ch ? -1 : ch; v.ChatTop = 0; });
             if (i < 2) pen.Line(x + cw + 4, by + 12, x + cw + 26, by + 12, 1, CM);
         }
     }
@@ -637,11 +684,14 @@ internal static class CommsConsole
         float cName = x0 + 4, cId = x0 + w * 0.40f, cDist = x0 + w * 0.72f, cRel = x1 - 10;
         Table(pen, x0, x1, hy, new[] { (cName, "SOURCE", Align.Left), (cId, "SIGNAL ID", Align.Left), (cDist, "RANGE", Align.Right), (cRel, "RELATION", Align.Right) });
         int nameCols = (int)((cId - cName - 6) / (Row * 0.65f));
-        if (d.Sigs.Count == 0) pen.Text(d.Receiving > 0 ? "NO SIGNALS" : "NO RECEIVING ANTENNA", (x0 + x1) / 2, hy + 40, 10, CD, Align.Center, false);
         string[] rel = { "FRIENDLY", "NEUTRAL", "HOSTILE" };
-        for (int i = 0; i < rows && i < d.Sigs.Count; i++)
+        var v = Shown ?? new View();
+        var sigs = v.Relation < 0 ? d.Sigs : d.Sigs.Where(s => s.Rel == v.Relation).ToList();
+        v.SigTop = Top(v.SigTop, sigs.Count, rows);
+        if (sigs.Count == 0) pen.Text(d.Receiving > 0 ? (v.Relation < 0 ? "NO SIGNALS" : "NO " + rel[v.Relation] + " SIGNALS") : "NO RECEIVING ANTENNA", (x0 + x1) / 2, hy + 40, 10, CD, Align.Center, false);
+        for (int i = 0; i < rows && v.SigTop + i < sigs.Count; i++)
         {
-            var s = d.Sigs[i];
+            var s = sigs[v.SigTop + i];
             float ry = hy + 18 + i * 19;
             var col = s.Rel == 2 ? Bad : s.Rel == 0 ? Grn : C;
             pen.Text(Short(s.Name, nameCols), cName, ry, Row, Wh);
@@ -649,14 +699,17 @@ internal static class CommsConsole
             pen.Text(Dist(s.Dist), cDist, ry, Row, C, Align.Right);
             pen.Text(rel[s.Rel], cRel, ry, Row, col, Align.Right);
         }
-        if (d.Sigs.Count > rows) pen.Text("+" + (d.Sigs.Count - rows) + " MORE", cDist, hy + 18 + rows * 19 - 2, 6.5f, CM, Align.Right);
-        Scroll(pen, x1 - 4, hy + 16, rows, Math.Min(rows, d.Sigs.Count), d.Sigs.Count);
+        int more = sigs.Count - rows - v.SigTop;
+        if (more > 0) pen.Text("+" + more + " MORE", cDist, hy + 18 + rows * 19 - 2, 6.5f, CM, Align.Right);
+        Scroll(pen, x1 - 4, hy + 16, rows, v.SigTop, sigs.Count);
+        Wheel(pen, x0, y, x1, hy + 26 + rows * 19 + 32, up => v.SigTop = Math.Max(0, v.SigTop - 2 * up));
         float by = hy + 26 + rows * 19, cw = Math.Min(86, (w - 60) / 3 - 20);
         Color[] cc = { new Color(40, 120, 80), Btn, new Color(150, 60, 50) };
         for (int i = 0; i < 3; i++)
         {
             float x = x0 + 12 + i * (cw + 30);
-            Chip(pen, x, by, cw, rel[i] + " " + d.RelCount[i], d.RelCount[i] > 0, cc[i]);
+            int r = i;
+            Pick(pen, x, by, cw, rel[i], d.RelCount[i], i, v.Relation, () => { v.Relation = v.Relation == r ? -1 : r; v.SigTop = 0; }, cc[i]);
             if (i < 2) pen.Line(x + cw + 4, by + 12, x + cw + 26, by + 12, 1, CM);
         }
     }

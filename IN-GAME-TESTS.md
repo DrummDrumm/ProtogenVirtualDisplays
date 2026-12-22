@@ -103,7 +103,7 @@ it. Enable **Protogen Systems - Virtual Displays** in Pulsar; each section says 
   - Chat: send a message in global and faction chat: it is listed with *>* and the channel, and the chips count it. A message from another player shows the *INCOMING MESSAGE* pop-up for 10 s, wrapped on two lines. In multiplayer (SDX2) check that server messages are listed too.
   - Docking and damage: dock: *Docked to <grid>* in the log and terminal; undock. Grind a block off: *HULL DAMAGE: 1 block lost* in red.
   - Performance: the frame rate holds with the screen on, also with many signals in range.
-- [ ] **WORKS WITH:** with only Virtual Displays loaded, Camera Overlays, SDX2 System Map and Damage Control say *Not loaded*. Load each (sections 3-5): they say *Loaded* when you reopen the window. A seat with a MAP or DMG app shows *(not loaded)* beside it while that plugin is off.
+- [ ] **WORKS WITH:** with only Virtual Displays loaded, Camera Overlays, 3D Star Map and Damage Control say *Not loaded*. Load each (sections 3-5): they say *Loaded* when you reopen the window. A seat with a MAP or DMG app shows *(not loaded)* beside it while that plugin is off.
 
 ## 3. With Camera Overlays (added 2026-11-26)
 
@@ -112,7 +112,7 @@ it. Enable **Protogen Systems - Virtual Displays** in Pulsar; each section says 
 - [ ] **Range and crosshair:** lock a target with the camera looking at it: the range shows. On a forward camera with railguns, the crosshair and gun marks show as on the full-screen camera view; *camera details* adds the zoom and gun lines.
 - [ ] **Dock camera unchanged:** the dock camera screen still shows Docking Solutions' guidance, not the Camera Overlays frame.
 
-## 4. With the SDX2 System Map (added 2026-11-26)
+## 4. With the 3D Star Map (added 2026-11-26)
 
 - [ ] **Map apps:** the App list has *MAP - System map, MAP - Route, MAP - Route info*. Put them on three screens. System map: the map round your ship, the ship in the middle, following it as you fly. Route: with no route, the area round the ship from above; pick a destination in Flip and Burn's list (N): the whole route fits the screen, north up. Route info: destination, distance, time, top speed, flip point and *Water needed / aboard* (red if there isn't enough). Engage the autopilot: *Autopilot Flying 1/2*.
 - [ ] **Paused:** in admin mode (Alt+F10 spectator / creative tools) the map screens say *Paused*; out of it they come back. In a world without SDX2 (a plain creative world) they say *Not an SDX2 world*.
@@ -229,10 +229,29 @@ The log line for camera feeds is now *Virtual screen camera feeds ready.*
 
 - [ ] **Zoom:** *SHIP - Ship console*, *SHIP - Hull console* and *DRIVES - Drive status* on screens. With Ctrl+Alt held, panels outline and name themselves where they're drawn; a click fills the screen with that one. < BACK and right click return.
 - [ ] **Whole cockpit and avionics strip:** click into a screen, then a panel inside it; MAIN goes straight back.
-- [ ] **Narrow screens:** a console on a near-square screen: a click opens the panel list instead, and the list's buttons fit.
+- [ ] **Narrow screens:** a console on a near-square screen: a click on the picture does nothing; the PANELS button opens the list, and the list's buttons fit.
 - [ ] **Details:** DETAILS on a few apps: the tabs make sense for the panel, readings match the terminal, pages turn, and the text is readable at your screen size (flat and curved).
 - [ ] **Switches:** ON/OFF, battery mode, tank stockpile, vent, door, connector, gear and antenna change the block. ALL OFF asks "SURE? OFF" first. On a server, blocks that aren't yours don't switch.
 - [ ] **After leaving the seat** and coming back, and after changing a screen's app, the screen shows the right thing.
+
+## Clicks and the wheel on ship apps (added 2026-12-19)
+
+Do each on a virtual screen (curved and flat) and on a HUD panel (Transparent panels on and off, first and third person).
+
+- [ ] **Empty clicks:** on an app with no panels (*PWR - Reactor*, *Fuel*), a click on the picture does nothing and nothing is outlined; DETAILS in the corner opens the details.
+- [ ] **Comms buttons:** GLOBAL, FACTION and PRIVATE outline under the mouse; a click lists only those messages and frames the button, another click shows all. FRIENDLY, NEUTRAL and HOSTILE do the same for the signals. A click elsewhere on the messages still zooms into that panel, and the filter stays.
+- [ ] **Comms wheel:** over the messages, down goes to older ones and up to newer, and the bar on the right moves. Over the signals and the terminal, those scroll. While scrolled back, a new message doesn't move the list.
+- [ ] **Two Comms screens** keep their own filter and scroll; a Comms LCD shows everything.
+- [ ] **Details wheel:** the wheel turns the pages of a long list.
+- [ ] **Corner buttons:** PANELS and DETAILS don't cover the Comms buttons, on wide and tall screens. On an app with keys all round (*Cockpit - Scanner*), they still can be read and clicked.
+- [ ] **Keys open their blocks:** on Services (GEN / VENT / GRAV / MED, the dials, the bottom boxes), Reaction, Power Grid's left rail, Feed's lamps, Fire Control's tabs, Avionics' top row and the Cockpit keys: each outlines under the mouse and opens DETAILS at the right list; right click goes back.
+- [ ] **Switching keys:** Avionics' DAMP and PARK switch the dampeners and the gear or connector, like the Z and P keys. Nothing else on an app's picture switches a block.
+- [ ] **Menus:** Power Grid's SHIP / DRIVES / CARGO / COMMS / SENSORS and the systems screen's NAV / COMMS / PWR show that app; < BACK returns.
+- [ ] **Lists:** on a ship with more than fit, the wheel scrolls Services' attention list, vents, doors and tanks, the rooms and open doors, Weapons' and Fire Control's guns, Feed's drives and tanks, Avionics' contacts, alerts and events, and Cargo's items. Two screens scroll apart.
+- [ ] **Sensors filter:** FILT steps ALL, HOS, UNK, FRD and both the plane and the list follow.
+- [ ] **Zoomed panels:** the same keys and lists work inside a panel zoomed into.
+- [ ] **Page looks:** DETAILS and PANELS from each kind of app take its colours, key shape and frame; every name, reading and key can be read, also on a HUD panel with Transparent panels on.
+
 ## Second screen (added 2026-12-21)
 
 Needs two monitors. Do it with Virtual Displays alone, then with the 3D Star Map, Damage Control and Docking Solutions second screens on.
@@ -279,7 +298,7 @@ Needs two monitors. Do it with Virtual Displays alone, then with the 3D Star Map
 
 ## Other plugins' apps: wheel and clicks (added 2026-12-06)
 
-- [ ] With the SDX2 System Map on a virtual screen (*MAP - System map*), hold Ctrl+Alt over it: the wheel zooms the map, and the ship doesn't turn or change toolbar.
-- [ ] A plugin that calls `SetAppClick` (the System Map does): left and right clicks on its app reach it, the screen redraws when it answers, and the ship's controls don't take the click.
+- [ ] With the 3D Star Map on a virtual screen (*MAP - System map*), hold Ctrl+Alt over it: the wheel zooms the map, and the ship doesn't turn or change toolbar.
+- [ ] A plugin that calls `SetAppClick` (the 3D Star Map does): left and right clicks on its app reach it, the screen redraws when it answers, and the ship's controls don't take the click.
 - [ ] Clicks on ship apps (keys, DETAILS) and camera screens (next / previous camera, hotbar) work as before, with the map loaded.
 - [ ] Unload a world and load another: the wheel and clicks still reach the map's apps (the game log says *takes the mouse wheel* and *takes clicks* once per load).

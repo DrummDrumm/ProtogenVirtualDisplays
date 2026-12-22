@@ -117,7 +117,7 @@ internal static partial class Avionics
     private static void Footer(Pen p, params string[] parts) => T(p, string.Join("   //   ", parts), 34, 816, 7, TxtD);
 
     /// <summary>The row of toggles along the top: 0 off, 1 green, 2 red.</summary>
-    private static void Toggles(Pen p, string[] l, int[] s)
+    private static void Toggles(Pen p, string[] l, int[] s, params Cat?[] lists)
     {
         float w = (540 - (l.Length - 1) * 8) / l.Length;
         for (int i = 0; i < l.Length; i++)
@@ -126,6 +126,10 @@ internal static partial class Avionics
             var c = s[i] == 1 ? G : s[i] == 2 ? Red : GD;
             if (s[i] != 0) p.Rect(x, 34, w, 20, A(c, 0.85f));
             p.Box(x, 34, x + w, 54, 1, s[i] == 0 ? GD : c);
+            // the dampeners and parking switch as the game's own keys do; the rest open their blocks
+            if (l[i] != "DAMP" && l[i] != "PARK") ScreenUi.Opens(p, x, 34, w, 20, lists[i]);
+            else if (ScreenUi.Now?.Open != null)
+                (p.P as Cockpit.IZones)?.Zone(p.X + x * p.K, p.Y + 34 * p.K, w * p.K, 20 * p.K, (int)(l[i] == "DAMP" ? Cockpit.Fn.Damp : Cockpit.Fn.Gear));
             T(p, l[i], x + w / 2, 44, 7, s[i] == 0 ? TxtD : Bg, Align.Center);
         }
     }
@@ -148,7 +152,8 @@ internal static partial class Avionics
         var D = d.D;
         bool parkd = d.Parked, alert = d.Hostile > 0 || d.Leaks > 0 || D.DrivesDamaged > 0;
         Toggles(p, new[] { "DAMP", "GRAV", "BURN", "DOCK", "PARK", "ALERT" },
-            new[] { d.Damp ? 1 : 2, d.InGrav ? 1 : 0, D.DrivesLit > 0 ? 2 : 0, d.Docked ? 1 : 0, parkd ? 1 : 0, alert ? 2 : 0 });
+            new[] { d.Damp ? 1 : 2, d.InGrav ? 1 : 0, D.DrivesLit > 0 ? 2 : 0, d.Docked ? 1 : 0, parkd ? 1 : 0, alert ? 2 : 0 },
+            null, null, Cat.Drives, Cat.Dock, null, Cat.Damaged);
 
         // the speed gauge: its scale grows with the speed
         double top = 500;
@@ -335,7 +340,8 @@ internal static partial class Avionics
         var D = d.D; var P = d.P;
         bool dmg = D.DrivesDamaged > 0, axis = D.DrivesOffAxis > 0;
         Toggles(p, new[] { "DRV", "PWR", "RCS", "FEED", "AXIS", "DMG" },
-            new[] { D.DrivesLit > 0 ? 2 : 0, P.ReactorsOn > 0 ? 1 : 0, P.Use[1] > 0.001 ? 1 : 0, D.Burn > 0.0001 && D.WaterL > 0 ? 1 : 0, axis ? 2 : D.DriveCount > 0 ? 1 : 0, dmg ? 2 : 0 });
+            new[] { D.DrivesLit > 0 ? 2 : 0, P.ReactorsOn > 0 ? 1 : 0, P.Use[1] > 0.001 ? 1 : 0, D.Burn > 0.0001 && D.WaterL > 0 ? 1 : 0, axis ? 2 : D.DriveCount > 0 ? 1 : 0, dmg ? 2 : 0 },
+            Cat.Drives, Cat.Reactors, Cat.Rcs, D.Electric ? Cat.Batteries : D.PropGas == "Hydrogen" ? Cat.Hydrogen : Cat.Water, Cat.Drives, Cat.Damaged);
 
         // the columns: up to four drive panels, then water and battery
         var cols = new List<(string L, float A, float B, int State, string V, string Sub, Color Ca)>();
@@ -438,7 +444,12 @@ internal static partial class Avionics
     {
         T(p, "CONTACTS  " + d.Contacts.Count.ToString("00", C), 34, 40, 8, G);
         T(p, string.IsNullOrEmpty(d.Track) ? "NO TRK DATA" : "TRK  " + Clip(d.Track, 16) + "  " + Dist(d.TrackDist), 300, 40, 6.5f, string.IsNullOrEmpty(d.Track) ? TxtD : Red, Align.Center);
-        T(p, "FILT ALL", 566, 40, 6.5f, TxtD, Align.Right);
+        var ui = ScreenUi.Now;
+        int filter = ui?.Filter ?? -1;
+        T(p, "FILT " + (filter < 0 ? "ALL" : filter == 2 ? "HOS" : filter == 0 ? "FRD" : "UNK"), 566, 40, 6.5f, filter < 0 ? TxtD : Rel(filter), Align.Right);
+        // all, hostile, neutral, friendly, all
+        if (ui?.Open != null) ScreenUi.Press(p, 488, 30, 84, 20, () => ui.Filter = ui.Filter < 0 ? 2 : ui.Filter - 1);
+        var shown = filter < 0 ? d.Contacts : d.Contacts.FindAll(c => c.Rel == filter);
         var info = new (string K, string V, Color C)[]
         {
             ("ANT", d.Ant > 0 ? Dist(d.Ant) : "OFF", d.Ant > 0 ? Txt : Red), ("BCN", d.Bcn > 0 ? Dist(d.Bcn) : "--", Txt), ("LSR", d.Laser, d.Laser == "LINKED" ? G : Txt),
@@ -466,7 +477,7 @@ internal static partial class Avionics
         p.P.Ellipse(p.X + cx * p.K, p.Y + cy * p.K, 24 * p.K, 12 * p.K, A(Red, 0.85f));
         p.Line(cx - 8, cy - 5, cx + 8, cy + 5, 2.5f, Wh); p.Line(cx - 8, cy + 5, cx + 8, cy - 5, 2.5f, Wh);
         // the contacts on stalks
-        foreach (var c in d.Contacts)
+        foreach (var c in shown)
         {
             float px = cx + MathHelper.Clamp(c.X, -1, 1) * rx, py = cy - MathHelper.Clamp(c.Y, -1, 1) * ry;
             float sy = py - MathHelper.Clamp(c.U, -1, 1) * 120;
@@ -505,21 +516,23 @@ internal static partial class Avionics
         {
             float x = 150 + i * 104;
             if (btn[i].On) p.Rect(x, 580, 92, 18, A(btn[i].C, 0.85f));
+            if (i == 0) ScreenUi.Opens(p, x, 580, 92, 18, Cat.Comms);
             p.Box(x, 580, x + 92, 598, 1, btn[i].On ? btn[i].C : GD);
             T(p, btn[i].L, x + 46, 589, 6, btn[i].On ? Bg : TxtD, Align.Center);
         }
         // the contact list, nearest first
         p.Line(34, 620, 566, 620, 1, GD);
         T(p, "NAME", 40, 634, 5.5f, TxtD); T(p, "TYPE", 330, 634, 5.5f, TxtD); T(p, "RANGE", 470, 634, 5.5f, TxtD, Align.Right); T(p, "REL", 560, 634, 5.5f, TxtD, Align.Right);
-        for (int i = 0; i < Math.Min(7, d.Contacts.Count); i++)
+        int top = ScreenUi.Scroll(p, "contacts", 34, 620, 566, 790, shown.Count, 7);
+        for (int i = 0; i < Math.Min(7, shown.Count); i++)
         {
-            var c = d.Contacts[i]; float y = 654 + i * 20; var col = Rel(c.Rel);
+            var c = shown[top + i]; float y = 654 + i * 20; var col = Rel(c.Rel);
             T(p, Clip(c.Name, 26), 40, y, 6.5f, col);
             T(p, c.Kind, 330, y, 6, TxtD);
             T(p, Dist(c.Dist), 470, y, 6.5f, col, Align.Right);
             T(p, c.Rel == 2 ? "HOS" : c.Rel == 0 ? "FRD" : "UNK", 560, y, 6.5f, col, Align.Right);
         }
-        if (d.Contacts.Count == 0) T(p, "NO CONTACTS IN RANGE", 300, 680, 7, TxtD, Align.Center);
+        if (shown.Count == 0) T(p, filter < 0 ? "NO CONTACTS IN RANGE" : "NONE WITH THIS FILTER", 300, 680, 7, TxtD, Align.Center);
         Footer(p, "SENSORS", "RELAY " + d.AntennasOn + (d.AntennasOn == 1 ? " ANTENNA" : " ANTENNAS"), d.Hostile > 0 ? d.Hostile + " HOSTILE" : "CH ALL");
     }
 
@@ -558,6 +571,7 @@ internal static partial class Avionics
             bool on = use[i].V > 0.0005;
             if (use[i].Bad) p.Rect(x, 176, 110, 20, A(Red, 0.85f));
             p.Box(x, 176, x + 110, 196, 1, use[i].Bad ? Red : on ? G : GD);
+            ScreenUi.Opens(p, x, 176, 110, 20, i == 0 ? Cat.Drives : i == 1 ? Cat.Rcs : i == 2 ? Cat.Vents : (Cat?)null);
             T(p, use[i].L + " " + (on ? MW(use[i].V) : "--"), x + 55, 186, 5.5f, use[i].Bad ? Bg : on ? Txt : TxtD, Align.Center);
         }
 
@@ -576,9 +590,10 @@ internal static partial class Avionics
             T(p, Clip(info[i].V, 14), 190, y, 6.5f, info[i].Bad ? Red : info[i].K == "CONN" && d.Docked ? G : Txt);
         }
         // alerts
+        int at = ScreenUi.Scroll(p, "alerts", 320, 240, 490, 400, d.Alerts.Count, 8);
         for (int i = 0; i < Math.Min(8, d.Alerts.Count); i++)
         {
-            var a = d.Alerts[i]; float y = 252 + i * 19;
+            var a = d.Alerts[at + i]; float y = 252 + i * 19;
             if (a.Box) p.Rect(326, y - 8, 160, 16, A(a.Level >= 2 ? Red : Cy, 0.85f));
             T(p, Clip(a.Text, 24), 332, y, 6, a.Box ? Bg : a.Level >= 2 ? Red : a.Level == 1 ? Wh : Txt);
         }
@@ -604,9 +619,10 @@ internal static partial class Avionics
         }
 
         // the event log
+        int lt = ScreenUi.Scroll(p, "events", 30, 640, 570, 740, d.Log.Count, 5, 1, d.Log.Count - 5);
         for (int i = 0; i < Math.Min(5, d.Log.Count); i++)
         {
-            var l = d.Log[d.Log.Count - Math.Min(5, d.Log.Count) + i];
+            var l = d.Log[lt + i];
             string s = l.Text; string time = s.Length > 9 && s[2] == ':' ? s.Substring(0, 8) : "", rest = time.Length > 0 ? s.Substring(9) : s;
             float y = 652 + i * 19;
             T(p, time, 34, y, 6, TxtD);
@@ -621,6 +637,8 @@ internal static partial class Avionics
             float x = 70 + i * 115;
             T(p, menu[i], x, 772, 6.5f, i == 0 ? G : TxtD, Align.Center);
             if (i == 0) p.Line(x - 24, 784, x + 24, 784, 2, G);
+            ScreenUi.Goes(p, x - 40, 761, 80, 24, i == 1 ? ShipApps.AviFlight : i == 2 ? ShipApps.Comms : i == 3 ? ShipApps.AviDrives : null);
+            if (i == 4 && ScreenUi.Now?.Back is Action back) ScreenUi.Press(p, x - 40, 761, 80, 24, back);
         }
         p.Line(30, 788, 570, 788, 1, GD);
         Footer(p, "SYSTEMS", d.Alerts.Count + (d.Alerts.Count == 1 ? " ALERT" : " ALERTS"), d.Leaks > 0 ? "LIFE SUPPORT DEGRADED" : "LIFE SUPPORT OK");

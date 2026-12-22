@@ -110,6 +110,8 @@ internal static partial class FireControl
         // ---- the hardpoint list with its scroll bar
         pen.Box(224, 86, 420, 330, 1.5f, GoldM);
         int first = d.Guns.Count > 8 ? Math.Max(0, Math.Min(d.Sel - 3, d.Guns.Count - 8)) : 0;
+        // it follows the gun in use until it's scrolled
+        first = ScreenUi.Scroll(pen, "guns", 224, 86, 420, 330, d.Guns.Count, 8, 1, first);
         for (int i = 0; i < 8; i++)
         {
             float y = 96 + i * 29;
@@ -216,6 +218,9 @@ internal static partial class FireControl
         {
             "GUNS " + d.Guns.Count, "READY " + d.Ready, "TRACK " + d.Tracking, "MAGS " + d.Mags, "HOT " + d.Hot,
         };
+        for (int i = 0; i < tabs.Length; i++) ScreenUi.Opens(pen, 216 + i * 146, 686, 132, 26, Cat.Weapons);
+        for (int i = 0; i < 4; i++) if (d.Count[i] > 0) ScreenUi.Opens(pen, 950 + i * 76, 268, 68, 22, Cat.Weapons);
+        if (torp) ScreenUi.Opens(pen, 1080, 178, 170, 72, Cat.Weapons);
         for (int i = 0; i < tabs.Length; i++)
             Pill(pen, 216 + i * 146, 686, 348 + i * 146, 712, tabs[i], GoldM, i == 4 && d.Hot > 0 ? Red : Gold);
         pen.Box(1312, 686, 1356, 712, 1.5f, Cy);

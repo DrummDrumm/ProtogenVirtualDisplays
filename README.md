@@ -36,7 +36,7 @@ The toolbar actions and terminal controls keep their old `Protogen_Desk*` IDs, s
 
 Sitting in a cockpit, seat or crash couch in first person, switch its virtual screens on with **Ctrl+Shift+D**, the cockpit toolbar action **Virtual Screens: on / off**, `/vd on|off`, or the **Virtual screens** On/Off switch in the seat's terminal. You get up to twelve screens hanging in the cockpit round you, fixed in place like real screens: they don't turn to follow your head. Hold **Alt** (free look) and look round to read them. The setting is saved per seat: while it's on, the screens come up whenever you sit there, and go when you stand up. Press the key again to switch them off. 
 
-Each screen runs one app: the built-in ship apps, this plugin's camera feeds and Target View's target camera, the Docking Assist with the Docking Solutions plugin, the map app with the SDX2 System Map, the route info app with its Route Planner, the hull and damage apps with Damage Control, or an app another plugin adds through the API. Each seat keeps its own screens (apps, layout, distance, background), so a desk and two cockpits can all differ. They're saved on this PC by the seat, and found again when the ship comes back from a server's hangar or a blueprint with new block IDs (by the ship's name, the seat's place and its block type). Set them up in the settings window (Ctrl+Alt+V, see below), or per cockpit or control seat in its terminal, under **Virtual Screens**, right after the game's own LCD settings. It works like the vanilla screens: highlight a screen in the list, set **Content**, then click the app.
+Each screen runs one app: the built-in ship apps, this plugin's camera feeds and Target View's target camera, the Docking Assist with the Docking Solutions plugin, the map app with the 3D Star Map, the route info app with its Route Planner, the hull and damage apps with Damage Control, or an app another plugin adds through the API. Each seat keeps its own screens (apps, layout, distance, background), so a desk and two cockpits can all differ. They're saved on this PC by the seat, and found again when the ship comes back from a server's hangar or a blueprint with new block IDs (by the ship's name, the seat's place and its block type). Set them up in the settings window (Ctrl+Alt+V, see below), or per cockpit or control seat in its terminal, under **Virtual Screens**, right after the game's own LCD settings. It works like the vanilla screens: highlight a screen in the list, set **Content**, then click the app.
 - **Virtual screens:** On/Off for this seat (the same switch as the key and toolbar action).
 - **Number of virtual screens:** 1 to 12 (new ones go wherever there's room; place them on the settings window's Screens tab).
 - **Virtual screen layout:** puts the seat's screens in a ready-made layout. *Sides* keeps the forward view clear (screen 1 left, 2 right, 3 far left, 4 far right, 5 overhead, 6 low centre); *Centre* puts them in a row straight ahead, 36° apart, left to right (six make two rows of three, top row first).
@@ -144,11 +144,14 @@ Low values show red.
 
 The avionics panels carry the most lettering: even split, they read best on large LCD panels rather than cockpit screens.
 
-**Zooming and details** (virtual screens only, not LCDs). Hold the cursor key (**Ctrl+Alt**) over a ship app:
+**Zooming and details** (virtual screens and HUD panels, not LCDs). Hold the cursor key (**Ctrl+Alt**) over a ship app:
 
 - **Click a panel** of a console in the table above (or of the whole cockpit console, or the avionics strip) to fill that screen with it. The panel under the mouse is outlined and named. **< BACK** (or a right click) steps out; **MAIN** goes straight back to the console after zooming twice.
-- **PANELS** lists the panels by name. Where a console rearranges itself for the screen's shape, a click on it opens that list.
-- **DETAILS** lists the blocks behind the app or panel, in tabs: each with its reading and an **ON / OFF** switch. Batteries also cycle auto / recharge / discharge, tanks stockpile, vents pressurize / depressurize, doors open / close, connectors and landing gear lock / unlock, antennas broadcasting. **ALL ON** and **ALL OFF** switch the whole list; ALL OFF asks for a second press, because a list can be all your reactors or drives. Blocks you have no access to only show.
+- **PANELS** lists the panels by name. Where a console rearranges itself for the screen's shape, pick its panels from that list.
+- **PANELS** and **DETAILS** are buttons that show in the corner while the mouse is over the screen (DETAILS is in the top strip once you're zoomed in). A click anywhere else that isn't a button or a panel does nothing.
+- **DETAILS** lists the blocks behind the app or panel, in tabs: each with its reading and an **ON / OFF** switch. Batteries also cycle auto / recharge / discharge, tanks stockpile, vents pressurize / depressurize, doors open / close, connectors and landing gear lock / unlock, antennas broadcasting. **ALL ON** and **ALL OFF** switch the whole list; ALL OFF asks for a second press, because a list can be all your reactors or drives. Blocks you have no access to only show. The mouse wheel turns its pages. The page is drawn in the style of the app it belongs to: its colours, key shapes and frame, with a level bar under tanks, batteries, drives and the like.
+- **Keys and lists:** a key, lamp or tab that stands for a kind of block opens DETAILS at those blocks (the Dampeners, Lights, Gear, Connectors and Antennas keys still switch them, as before). The mouse wheel scrolls any list longer than its box: guns, tanks, rooms, doors, contacts, alerts, events, cargo. On the Avionics sensors screen **FILT** steps through all, hostile, neutral and friendly. The two whole consoles draw their screens small, so click into one first.
+- **Comms:** click **GLOBAL**, **FACTION** or **PRIVATE** to list only those messages, and **FRIENDLY**, **NEUTRAL** or **HOSTILE** for the signals; click it again for all of them. The mouse wheel scrolls the messages (the last 200), the signals and the terminal log, whichever is under the mouse. Each screen keeps its own.
 
 The zoom lasts while you play; the app chosen for the screen doesn't change.
 
@@ -311,7 +314,7 @@ Every link is optional: whatever isn't loaded, the rest keeps working.
 - **Protogen Star Map mod:** while its full-screen map is open, no virtual screens or HUD panels are drawn; while its
   small map beside Flip and Burn's list is up, any screen or panel that would cover it isn't drawn (or clicked). It
   listens for the mod's own messages on this client only; without the mod nothing changes.
-- **SDX2 System Map:** adds *MAP - System map* (the map round your ship, following it). Outside an SDX2 world it
+- **3D Star Map:** adds *MAP - System map* (the map round your ship, following it). Outside an SDX2 world it
   says so; while the map is paused (admin mode) it says *Paused*.
 - **SDX2 Route Planner** (the map's companion): adds *ROUTE - Route info* (destination, distance, time, top speed,
   flip point, water needed and the state). Screens set to the old map's *Route info* move to it, and ones set to its
@@ -376,6 +379,13 @@ from `Directory.Build.props`, the same as the other Protogen Systems plugins.
     Docking Solutions' on one monitor, and a preview that sets up all of their windows: places and sizes by hand, Reset
     layout, and Edit layout on the second screen itself, by mouse or touch (two fingers size a window). The windows and
     screens there have borders in one style (second-screen hub version 4).
+  - Ship apps on virtual screens and HUD panels: a click on an empty part of a screen no longer opens DETAILS or PANELS;
+    only their buttons do.
+  - Comms screen: the GLOBAL / FACTION / PRIVATE and FRIENDLY / NEUTRAL / HOSTILE buttons filter their lists, and the
+    mouse wheel scrolls the messages, the signals and the terminal log. The wheel also turns DETAILS pages.
+  - The other ship apps too: keys, lamps and tabs open DETAILS at the blocks they stand for, the power grid's and
+    systems screen's menus change the app, and the wheel scrolls every list that's longer than its box.
+  - DETAILS and PANELS pages and the corner buttons take the look of the app they belong to.
 - **1.1.0:**
   - HUD tab: **Transparent panels** (replaces the Background slider) drops the panels' backing and fades the apps' own
     dark boxes; a **Frame** option for HUD panels and virtual screens (the theme's, none, or a colour); a larger preview.

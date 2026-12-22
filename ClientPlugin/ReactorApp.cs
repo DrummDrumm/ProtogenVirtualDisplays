@@ -494,6 +494,9 @@ internal static class ReactorApp
     {
         public void Zone(float x, float y, float w, float h, int fn) =>
             c.Zones.Add(new VdCanvas.ClickZone(new RectangleF(x, y + c.OffsetY, w, h), seat => Cockpit.Press(seat, fn), null));
+        public void Press(float x, float y, float w, float h, Action press) =>
+            c.Zones.Add(new VdCanvas.ClickZone(new RectangleF(x, y + c.OffsetY, w, h), _ => press(), null));
+        public void Wheel(float x, float y, float w, float h, Action<int> turn) => c.Wheels.Add((new RectangleF(x, y + c.OffsetY, w, h), turn));
         private readonly VdCanvas c;
         private readonly float sw, sh;
         public VdPaint(VdCanvas c, float w, float h) { this.c = c; sw = w; sh = h; }

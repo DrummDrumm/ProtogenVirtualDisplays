@@ -424,9 +424,10 @@ internal static class WeaponStatus
         int n = Math.Min(rows, d.Guns.Count);
         bool more = d.Guns.Count > rows;
         if (more) n = rows - 1;
+        int top = ScreenUi.Scroll(pen, "guns", x0 - rows * 3, y0, x0 + 228, y0 + rows * 44, d.Guns.Count, n);
         for (int i = 0; i < n; i++)
         {
-            var w = d.Guns[i];
+            var w = d.Guns[top + i];
             float y = y0 + i * 44, x = x0 - i * 3;
             var (st, sc) = State(w);
             pen.Rect(x, y, 156, 30, BoxFill);
@@ -444,7 +445,7 @@ internal static class WeaponStatus
         {
             float y = y0 + n * 44, x = x0 - n * 3;
             pen.Box(x, y, x + 228, y + 30, 1, CM);
-            pen.Text("+" + (d.Guns.Count - n) + " MORE  //  " + d.Ready + " OF " + d.Guns.Count + " READY", x + 114, y + 9, 10, C, Align.Center, false);
+            pen.Text((top == 0 ? "+" + (d.Guns.Count - n) + " MORE" : (top + 1) + "-" + (top + n)) + "  //  " + d.Ready + " OF " + d.Guns.Count + " READY", x + 114, y + 9, 10, C, Align.Center, false);
         }
     }
 

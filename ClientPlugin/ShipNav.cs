@@ -29,8 +29,12 @@ internal static class ShipNav
         public readonly List<string> Path = new List<string>();
         public bool Detail, Menu;
         public int Tab, Page;
+        /// <summary>The list a key opened, when the app's own tabs don't have it.</summary>
+        public Cat? Extra;
         /// <summary>The ALL OFF press waiting to be pressed again, and until when.</summary>
         public double ConfirmUntil;
+        /// <summary>The app's own lists and keys on this screen.</summary>
+        public readonly ScreenUi Ui = new ScreenUi();
     }
 
     private static readonly Dictionary<(long Seat, int Slot), View> views = new Dictionary<(long, int), View>();
@@ -131,6 +135,9 @@ internal static class ShipNav
 
     // ------------------------------------------------------------------ drawing
 
+    /// <summary>The look of the app on the screen being drawn: its pages and buttons take after it.</summary>
+    private static Look look = Look.Of("");
+
     private static float Bar(float h) => Math.Max(18, Math.Min(40, h * 0.08f));
 
     /// <summary>A ship app's screen: the app or the panel zoomed into, with its sections and buttons, or the detail list.</summary>
@@ -138,6 +145,7 @@ internal static class ShipNav
     {
         var v = Of(seat, slot, app);
         string key = Shown(seat, slot, app, out bool detail);
+        look = Look.Of(key);
         if (detail) { if (v.Menu) DrawMenu(c, v, key, W, H); else DrawDetail(c, seat, v, key, W, H); return; }
 
         bool zoomed = v.Path.Count > 0;
@@ -155,46 +163,66 @@ internal static class ShipNav
                     _ => { v.Path.Add(open); v.Tab = v.Page = 0; }, s.Name.ToUpperInvariant()));
             }
         }
-        else
-        {
-            // nothing to point at on this screen: the picture opens the list of panels, else the details
-            bool menu = sections.Count > 0;
-            c.Zones.Add(new VdCanvas.ClickZone(new RectangleF(0, bar, W, h), _ => { if (menu) v.Menu = true; else OpenDetail(v); }, menu ? "PANELS" : "DETAILS"));
-        }
+        // with nothing to point at, a click on the picture does nothing: PANELS and DETAILS have buttons of their own
 
         // the app itself; its own keys are added after the sections, so they're pressed first
+        int own = c.Zones.Count;
         c.OffsetY = bar;
-        ShipApps.Draw(c, seat, key, W, h);
-        c.OffsetY = 0;
+        // whole consoles with their screens drawn small: a click zooms into one first
+        bool small = key == ShipApps.CkAll || key == ShipApps.AviStrip;
+        v.Ui.Open = small ? (Action<Cat>)null : cat => OpenDetail(v, key, cat);
+        v.Ui.Go = small ? (Action<string>)null : to => { v.Path.Add(to); v.Tab = v.Page = 0; };
+        v.Ui.Back = zoomed ? () => Back(seat, slot, app) : (Action)null;
+        ScreenUi.Now = v.Ui;
+        try { ShipApps.Draw(c, seat, key, W, h); }
+        finally { ScreenUi.Now = null; c.OffsetY = 0; }
 
         if (zoomed)
         {
-            c.Rect(0, 0, W, bar, Color.Black);
+            c.Rect(0, 0, W, bar, look.Bg);
             float x = Button(c, over, 2, 2, bar - 4, "< BACK", () => Back(seat, slot, app));
             if (v.Path.Count > 1) x = Button(c, over, x + 4, 2, bar - 4, "MAIN", () => Home(v));
             float right = Button(c, over, W - 2, 2, bar - 4, "DETAILS", () => OpenDetail(v), true);
             var panel = Panels.ByKey(key);
             string name = (panel != null ? panel.Name : sections.Count > 0 ? "console" : "").ToUpperInvariant();
-            Fit(over, name, (x + right) / 2, 2 + (bar - 4) * 0.16f, (bar - 4) * 0.66f, right - x - 8, VdTheme.Main, Align.Center);
+            Fit(over, name, (x + right) / 2, 2 + (bar - 4) * 0.16f, (bar - 4) * 0.66f, right - x - 8, look.Main, Align.Center, !look.Label);
         }
         else if (hover)
         {
-            float b = Bar(H) - 4;
-            float left = Button(c, over, W - 4, H - b - 4, b, "DETAILS", () => OpenDetail(v), true);
-            if (sections.Count > 0) Button(c, over, left - 4, H - b - 4, b, "PANELS", () => v.Menu = true, true);
+            // in the first corner where they cover none of the app's own buttons: bottom right, top right, bottom left, top left
+            float b = Bar(H) - 4, wide = (sections.Count > 0 ? 13 : 7) * b * 0.66f * 0.62f + b * 1.2f + 8;
+            int mine = c.Zones.Count;
+            bool Clear(float cx, float cy)
+            {
+                for (int i = own; i < mine; i++)
+                {
+                    var z = c.Zones[i].Rect;
+                    if (z.X < cx + wide && z.X + z.Width > cx && z.Y < cy + b && z.Y + z.Height > cy) return false;
+                }
+                return true;
+            }
+            float low = H - b - 4, end = W - 4, y = low;
+            if (!Clear(W - 4 - wide, low))
+            {
+                if (Clear(W - 4 - wide, 4)) y = 4;
+                else if (Clear(4, low)) end = 4 + wide;
+                else if (Clear(4, 4)) { y = 4; end = 4 + wide; }
+            }
+            float left = Button(c, over, end, y, b, "DETAILS", () => OpenDetail(v), true);
+            if (sections.Count > 0) Button(c, over, left - 4, y, b, "PANELS", () => v.Menu = true, true);
         }
     }
 
     /// <summary>The panels of a console as a list, for any screen shape.</summary>
     private static void DrawMenu(VdCanvas c, View v, string key, float W, float H)
     {
-        c.Rect(0, 0, W, H, new Color(0, 0, 0, 220));
+        float m = look.Page(ReactorApp.Vd(c, W, H), W, H);
         var sections = Sections(key, out _, out _);
-        float row = Math.Max(16, Math.Min(38, H / (sections.Count + 2f))), b = row - 3, m = 4;
+        float row = Math.Max(16, Math.Min(38, (H - 2 * m) / (sections.Count + 1.5f))), b = row - 3;
         float x = Button(c, c, m, m, b, "< BACK", () => v.Menu = false);
-        Fit(c, "PANELS", W - m, m + (b - b * 0.66f) / 2, b * 0.66f, W - x - 3 * m, VdTheme.Main, Align.Right);
+        Fit(c, "PANELS", W - m, m + (b - b * 0.66f) / 2, b * 0.66f, W - x - 3 * m, look.Main, Align.Right, !look.Label);
         // two columns on a screen too low for one
-        int columns = (sections.Count + 1) * row + m > H ? 2 : 1, per = (sections.Count + columns - 1) / columns;
+        int columns = (sections.Count + 1) * row + 2 * m > H ? 2 : 1, per = (sections.Count + columns - 1) / columns;
         float cw = (W - m * (columns + 1)) / columns;
         for (int i = 0; i < sections.Count; i++)
         {
@@ -204,44 +232,42 @@ internal static class ShipNav
         }
     }
 
-    private static void OpenDetail(View v) { v.Detail = true; v.Tab = v.Page = 0; v.ConfirmUntil = 0; }
+    private static void OpenDetail(View v) { v.Detail = true; v.Extra = null; v.Tab = v.Page = 0; v.ConfirmUntil = 0; }
+
+    /// <summary>The details at one kind of block (a tab of its own in front when the app has none for it).</summary>
+    private static void OpenDetail(View v, string key, Cat cat)
+    {
+        OpenDetail(v);
+        v.Extra = cat;
+        v.Tab = Math.Max(0, Array.IndexOf(Tabs(key), cat));
+    }
 
     /// <summary>A button h high from x (or ending at x), drawn into over and pressed through c's zones. Returns its far edge.</summary>
     private static float Button(VdCanvas c, VdCanvas over, float x, float y, float h, string text, Action press, bool fromRight = false, Color? colour = null, bool lit = false, float width = 0)
     {
         float px = h * 0.66f, w = width > 0 ? width : text.Length * px * 0.62f + h * 0.6f;
         if (fromRight) x -= w;
-        var col = colour ?? VdTheme.Main;
-        over.Rect(x, y, w, h, lit ? col : new Color(0, 0, 0, 220));
-        Frame(over, x, y, w, h, 1, col);
-        Fit(over, text, x + w / 2, y + (h - px) / 2, px, w - 4, lit ? Color.Black : col, Align.Center);
+        var ink = look.Button(ReactorApp.Vd(over, float.MaxValue, float.MaxValue), x, y, w, h, colour ?? (lit ? look.Lit : look.Main), lit);
+        Fit(over, text, x + w / 2, y + (h - px) / 2, px, w - 4, ink, Align.Center);
         if (press != null) c.Zones.Add(new VdCanvas.ClickZone(new RectangleF(x, y, w, h), _ => press(), null));
         return fromRight ? x : x + w;
     }
 
-    private static void Frame(VdCanvas c, float x, float y, float w, float h, float th, Color col)
-    {
-        c.Rect(x, y, w, th, col); c.Rect(x, y + h - th, w, th, col);
-        c.Rect(x, y, th, h, col); c.Rect(x + w - th, y, th, h, col);
-    }
-
     /// <summary>Text no wider than max (shortened when it would be).</summary>
-    private static void Fit(VdCanvas c, string s, float x, float y, float px, float max, Color col, Align a)
+    private static void Fit(VdCanvas c, string s, float x, float y, float px, float max, Color col, Align a, bool mono = true)
     {
         if (string.IsNullOrEmpty(s) || max < px) return;
         int room = (int)(max / (px * 0.6f));
         if (s.Length > room) s = room > 2 ? s.Substring(0, room - 2) + ".." : s.Substring(0, Math.Max(1, room));
-        c.Text(s, x, y, px, col, a, true);
+        c.Text(s, x, y, px, col, a, mono);
     }
 
     // ------------------------------------------------------------------ the detail list
 
-    private enum Cat { Damaged, Drives, Rcs, Gyros, Reactors, Batteries, Solar, Water, Oxygen, Hydrogen, Generators, Vents, Doors, Lights, Comms, Dock, Cargo, Weapons, Sensors, Airlocks }
-
     private static readonly string[] CatNames =
     {
         "DAMAGED", "DRIVES", "RCS", "GYROS", "REACTORS", "BATTERIES", "SOLAR", "WATER", "OXYGEN", "HYDROGEN", "O2 GEN", "VENTS", "DOORS", "LIGHTS", "COMMS", "DOCKING",
-        "CARGO", "WEAPONS", "SENSORS", "AIRLOCKS",
+        "CARGO", "WEAPONS", "SENSORS", "AIRLOCKS", "GRAVITY", "MEDICAL",
     };
 
     private static readonly Cat[] Power = { Cat.Reactors, Cat.Batteries, Cat.Solar };
@@ -296,6 +322,8 @@ internal static class ShipNav
         public MyTerminalBlock Block;
         public string Name, Value;
         public bool Warn;
+        /// <summary>How full it is or how hard it works, for the bar under its row: 0-1, NaN = none.</summary>
+        public float Level;
         /// <summary>The block's own second switch ("" = none): its label, whether it's lit, and what it does.</summary>
         public string Action;
         public bool ActionLit;
@@ -329,22 +357,29 @@ internal static class ShipNav
             case Cat.Cargo: return b is Ingame.IMyCargoContainer;
             case Cat.Weapons: return guns.Contains(b);
             case Cat.Sensors: return b is Ingame.IMySensorBlock || b is Ingame.IMyOreDetector || b is Ingame.IMyCameraBlock;
+            case Cat.Gravity: return b is SpaceEngineers.Game.ModAPI.Ingame.IMyGravityGeneratorBase;
+            case Cat.Medical: return b is SpaceEngineers.Game.ModAPI.Ingame.IMyMedicalRoom || b.BlockDefinition.Id.SubtypeName.Contains("SurvivalKit");
             default: return false;
         }
     }
 
     private static Row Describe(MyTerminalBlock b)
     {
-        var r = new Row { Block = b, Name = b.CustomName?.ToString() ?? b.DisplayNameText ?? "Block", Value = "", Action = "" };
+        var r = new Row { Block = b, Name = b.CustomName?.ToString() ?? b.DisplayNameText ?? "Block", Value = "", Action = "", Level = float.NaN };
         bool on = !(b is Ingame.IMyFunctionalBlock fb) || fb.Enabled;
         switch (b)
         {
             case Ingame.IMyThrust t:
-                r.Value = Pct(t.MaxEffectiveThrust > 0 ? t.CurrentThrust / t.MaxEffectiveThrust : 0);
+                r.Level = t.MaxEffectiveThrust > 0 ? t.CurrentThrust / t.MaxEffectiveThrust : 0;
+                r.Value = Pct(r.Level);
                 break;
-            case Ingame.IMyReactor re: r.Value = Num(re.CurrentOutput) + " MW"; break;
+            case Ingame.IMyReactor re:
+                r.Value = Num(re.CurrentOutput) + " MW";
+                if (re.MaxOutput > 0) r.Level = re.CurrentOutput / re.MaxOutput;
+                break;
             case Ingame.IMyBatteryBlock bat:
-                r.Value = Pct(bat.MaxStoredPower > 0 ? bat.CurrentStoredPower / bat.MaxStoredPower : 0);
+                r.Level = bat.MaxStoredPower > 0 ? bat.CurrentStoredPower / bat.MaxStoredPower : 0;
+                r.Value = Pct(r.Level);
                 var mode = bat.ChargeMode;
                 r.Action = mode == Ingame.ChargeMode.Recharge ? "RECHARGE" : mode == Ingame.ChargeMode.Discharge ? "DISCHARGE" : "AUTO";
                 r.ActionLit = mode != Ingame.ChargeMode.Auto;
@@ -352,6 +387,7 @@ internal static class ShipNav
                 break;
             case Ingame.IMyGasTank tank:
                 r.Value = Pct(tank.FilledRatio);
+                r.Level = (float)tank.FilledRatio;
                 r.Warn = tank.FilledRatio < 0.15;
                 bool stock = tank.Stockpile;
                 r.Action = "STOCKPILE"; r.ActionLit = stock; r.Do = () => tank.Stockpile = !stock;
@@ -360,6 +396,7 @@ internal static class ShipNav
                 VentRoom.Read(vent, out bool airtight, out float air);
                 r.Value = airtight ? Pct(air) : "LEAK";
                 r.Warn = !airtight;
+                r.Level = airtight ? air : 0;
                 bool out_ = vent.Depressurize;
                 r.Action = out_ ? "DEPRESS" : "PRESSURE"; r.ActionLit = out_; r.Do = () => vent.Depressurize = !out_;
                 break;
@@ -387,7 +424,7 @@ internal static class ShipNav
                 break;
             case Ingame.IMyCargoContainer cargo:
                 var inv = cargo.GetInventory();
-                if (inv != null && (double)inv.MaxVolume > 0) r.Value = Pct((double)inv.CurrentVolume / (double)inv.MaxVolume);
+                if (inv != null && (double)inv.MaxVolume > 0) { r.Level = (float)((double)inv.CurrentVolume / (double)inv.MaxVolume); r.Value = Pct(r.Level); }
                 break;
         }
         var slim = b.SlimBlock;
@@ -421,20 +458,21 @@ internal static class ShipNav
     private static void DrawDetail(VdCanvas c, MyCockpit seat, View v, string key, float W, float H)
     {
         if (seat?.CubeGrid == null) return;
-        c.Rect(0, 0, W, H, new Color(0, 0, 0, 200));
+        var p = ReactorApp.Vd(c, W, H);
+        float m = look.Page(p, W, H);
         var tabs = Tabs(key);
+        if (v.Extra is Cat extra && Array.IndexOf(tabs, extra) < 0) tabs = new[] { extra }.Concat(tabs).ToArray();
         v.Tab = Math.Max(0, Math.Min(tabs.Length - 1, v.Tab));
         var cat = tabs[v.Tab];
         var blocks = Find(seat, cat);
 
-        float row = Math.Max(16, Math.Min(34, H / 14)), b = row - 3, px = b * 0.66f, m = 4;
-        var line = VdTheme.A(VdTheme.Main, 0.35f);
+        float row = Math.Max(16, Math.Min(34, H / 14)), b = row - 3, px = b * 0.66f;
 
         // the way back
         float x = Button(c, c, m, m, b, "< BACK", () => v.Detail = false);
         if (v.Path.Count > 0) x = Button(c, c, x + 4, m, b, "MAIN", () => Home(v));
         var panel = Panels.ByKey(key);
-        Fit(c, (panel != null ? panel.Name.ToUpperInvariant() + ": " : "") + CatNames[(int)cat] + " (" + blocks.Count + ")", W - m, m + (b - px) / 2, px, W - x - 3 * m, VdTheme.Main, Align.Right);
+        Fit(c, (panel != null ? panel.Name.ToUpperInvariant() + ": " : "") + CatNames[(int)cat] + " (" + blocks.Count + ")", W - m, m + (b - px) / 2, px, W - x - 3 * m, look.Main, Align.Right, !look.Label);
 
         // the tabs, wrapping onto more lines when they don't fit
         float tx = m, ty = m + row;
@@ -450,15 +488,16 @@ internal static class ShipNav
             }
             ty += row;
         }
-        c.Rect(m, ty, W - 2 * m, 1, line);
-        ty += 3;
+        look.Across(p, m, W - m, ty);
+        ty += 6;
 
         // the blocks
-        float foot = H - row - m;
+        float foot = H - row - m - 4;
         int per = Math.Max(1, (int)((foot - ty) / row)), pages = Math.Max(1, (blocks.Count + per - 1) / per);
         v.Page = Math.Max(0, Math.Min(pages - 1, v.Page));
+        c.Wheels.Add((new RectangleF(0, 0, W, H), up => v.Page = Math.Max(0, Math.Min(pages - 1, v.Page - up))));
         float onW = px * 3 * 0.62f + b * 0.6f, actW = Math.Min(px * 9 * 0.62f + b * 0.6f, W * 0.27f);
-        float onX = W - m - onW, actX = onX - 4 - actW, valueX = actX - 6, nameW = valueX - m - Math.Min(W * 0.24f, px * 8);
+        float onX = W - m - 2 - onW, actX = onX - 4 - actW, valueX = actX - 6, nameW = valueX - m - 2 - Math.Min(W * 0.24f, px * 8);
         bool any = false;
         for (int i = v.Page * per; i < blocks.Count && i < (v.Page + 1) * per; i++)
         {
@@ -468,27 +507,27 @@ internal static class ShipNav
             var block = r.Block;
             bool on = block is Ingame.IMyFunctionalBlock f && f.Enabled;
             float y = ty + (i - v.Page * per) * row, text = y + (b - px) / 2;
-            Fit(c, r.Name, m, text, px, nameW, on || !(block is Ingame.IMyFunctionalBlock) ? VdTheme.Text : VdTheme.Dim, Align.Left);
-            Fit(c, r.Value, valueX, text, px, valueX - m - nameW, r.Warn ? ShipApps.WarnColour : VdTheme.Main, Align.Right);
+            look.Row(p, m, y - 1, W - 2 * m, row - 1, (i - v.Page * per) % 2 == 1, r.Level, r.Warn);
+            Fit(c, r.Name, m + 2, text, px, nameW, on || !(block is Ingame.IMyFunctionalBlock) ? look.Text : look.Dim, Align.Left);
+            Fit(c, r.Value, valueX, text, px, valueX - m - 2 - nameW, r.Warn ? look.Warn : look.Main, Align.Right);
             if (r.Action.Length > 0)
             {
                 var act = r.Do;
-                Button(c, c, actX, y, b, r.Action, () => Try(act), lit: r.ActionLit, width: actW);
+                Button(c, c, actX, y, b, r.Action, () => Try(act), colour: r.ActionLit ? look.Act : (Color?)null, lit: r.ActionLit, width: actW);
             }
             if (block is Ingame.IMyFunctionalBlock)
             {
                 any = true;
                 bool access = block.HasLocalPlayerAccess();
                 Button(c, c, onX, y, b, on ? "ON" : "OFF", access ? () => Try(() => Switch(block, !on)) : (Action)null,
-                    colour: access ? (on ? (Color?)null : VdTheme.Dim) : VdTheme.Dim, lit: on && access, width: onW);
+                    colour: access && on ? (Color?)null : look.Dim, lit: on && access, width: onW);
             }
-            c.Rect(m, y + row - 2, W - 2 * m, 1, VdTheme.A(VdTheme.Main, 0.12f));
         }
-        if (blocks.Count == 0) Fit(c, cat == Cat.Damaged ? "Nothing damaged" : "None aboard", W / 2, ty + row, px, W - 2 * m, VdTheme.Dim, Align.Center);
+        if (blocks.Count == 0) Fit(c, cat == Cat.Damaged ? "Nothing damaged" : "None aboard", W / 2, ty + row, px, W - 2 * m, look.Dim, Align.Center);
 
         // pages, and every block of the list at once
         float fy = H - b - m;
-        c.Rect(m, fy - 4, W - 2 * m, 1, line);
+        look.Across(p, m, W - m, fy - 5);
         if (any)
         {
             float ax = Button(c, c, m, fy, b, "ALL ON", () => Try(() => { v.ConfirmUntil = 0; foreach (var t in blocks) Switch(t, true); }));
@@ -499,13 +538,13 @@ internal static class ShipNav
                 if (Now >= v.ConfirmUntil) { v.ConfirmUntil = Now + 4; return; }
                 v.ConfirmUntil = 0;
                 foreach (var t in blocks) Switch(t, false);
-            }), colour: sure ? ShipApps.WarnColour : (Color?)null, lit: sure);
+            }), colour: sure ? look.Warn : (Color?)null, lit: sure);
         }
         if (pages > 1)
         {
             float nx = Button(c, c, W - m, fy, b, ">", () => v.Page = (v.Page + 1) % pages, true);
             string label = (v.Page + 1) + "/" + pages;
-            Fit(c, label, nx - 4, fy + (b - px) / 2, px, px * 6, VdTheme.Text, Align.Right);
+            Fit(c, label, nx - 4, fy + (b - px) / 2, px, px * 6, look.Text, Align.Right);
             Button(c, c, nx - 8 - label.Length * px * 0.62f, fy, b, "<", () => v.Page = (v.Page + pages - 1) % pages, true);
         }
     }

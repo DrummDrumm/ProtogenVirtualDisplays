@@ -315,7 +315,6 @@ internal static class ShipApps
     // ------------------------------------------------------------------ drawing
 
     private static readonly Color Warn = new Color(255, 90, 60), Good = new Color(110, 220, 120);
-    internal static Color WarnColour => Warn;
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
     /// <summary>A card: a title bar and rows of label / value, some with a bar under them.</summary>
@@ -624,12 +623,9 @@ internal static class ShipApps
         double f = Frac(s.CargoVol, s.CargoMax);
         card.Bar("Containers", s.CargoMax > 0 ? Litres(s.CargoVol * 1000) + " / " + Litres(s.CargoMax * 1000) : "None", f, f > 0.95 ? Warn : (Color?)null);
         card.Row("All inventories", Pct(Frac(s.AllVol, s.AllMax)) + "  " + Kg(s.CargoMass));
-        int n = 0;
-        foreach (var it in s.Items)
-        {
-            if (n++ >= rows - 2) break;
-            card.Row(Clip(it.Name, 20), Kg(it.Kg));
-        }
+        int show = rows - 2, top = ScreenUi.Top("items", s.Items.Count, show, 1, 0, out var turn);
+        if (turn != null) c.Wheels.Add((new RectangleF(0, c.OffsetY, W, H), turn));
+        for (int i = top; i < s.Items.Count && i < top + show; i++) card.Row(Clip(s.Items[i].Name, 20), Kg(s.Items[i].Kg));
         if (s.Items.Count == 0) card.Row("Aboard", "Nothing");
     }
 

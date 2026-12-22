@@ -67,7 +67,7 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
         Open();
     }
 
-    /// <summary>Ctrl+Alt+V: every frame from Plugin.Update. (Ctrl+Alt+D is Docking Solutions', Ctrl+Alt+/ the SDX2 System Map's.)</summary>
+    /// <summary>Ctrl+Alt+V: every frame from Plugin.Update. (Ctrl+Alt+D is Docking Solutions', Ctrl+Alt+/ the 3D Star Map's.)</summary>
     public static void CheckHotkey()
     {
         var input = MyInput.Static;
@@ -200,7 +200,7 @@ internal sealed partial class VdSettingsScreen : MyGuiScreenBase
         const string MapName = "SDX2 System Map", RouteName = "Protogen Systems Map Companion Route Planner";
         bool map = VdApi.Providers.Any(p => p.Name == MapName), route = VdApi.Providers.Any(p => p.Name == RouteName),
             dc = VdApi.Providers.Any(p => p.Name == "Protogen Systems Damage Control");
-        Status("SDX2 System Map", map ? "Loaded: system map" : "Not loaded (no map app)");
+        Status("3D Star Map", map ? "Loaded: system map" : "Not loaded (no map app)");
         Status("Route Planner", route ? "Loaded: route info" : "Not loaded (no route app)");
         Status("Damage Control", dc ? "Loaded: hull, log, views 1-4" : "Not loaded (no damage apps)");
         var others = VdApi.Providers.Select(p => p.Name).Where(n => n != MapName && n != RouteName && n != "Protogen Systems Damage Control").ToList();

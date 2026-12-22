@@ -51,14 +51,46 @@ internal static partial class Cockpit
     }
 
     /// <summary>A painter that takes note of where the clickable keys are drawn (the virtual screens'; an LCD's doesn't).</summary>
-    internal interface IZones { void Zone(float x, float y, float w, float h, int fn); }
+    internal interface IZones
+    {
+        void Zone(float x, float y, float w, float h, int fn);
+        /// <summary>A button that does something to the screen itself.</summary>
+        void Press(float x, float y, float w, float h, Action press);
+        /// <summary>A part the mouse wheel scrolls: +1 for a notch up, -1 down.</summary>
+        void Wheel(float x, float y, float w, float h, Action<int> turn);
+    }
 
     /// <summary>The keys the mouse can press: the ones the game has a key of its own for.</summary>
     internal static bool CanClick(Fn f) => f == Fn.Damp || f == Fn.Lights || f == Fn.Gear || f == Fn.Connectors || f == Fn.Antennas;
 
     private static void Hot(Pen p, float x, float y, float w, float h, Fn f)
     {
-        if (CanClick(f) && y <= p.MaxY) (p.P as IZones)?.Zone(p.X + x * p.K, p.Y + y * p.K, w * p.K, h * p.K, (int)f);
+        if (!CanClick(f)) ScreenUi.Opens(p, x, y, w, h, ListOf(f));
+        else if (y <= p.MaxY) (p.P as IZones)?.Zone(p.X + x * p.K, p.Y + y * p.K, w * p.K, h * p.K, (int)f);
+    }
+
+    /// <summary>The blocks behind a key the game has no key of its own for.</summary>
+    private static Cat? ListOf(Fn f)
+    {
+        switch (f)
+        {
+            case Fn.Drives: return Cat.Drives;
+            case Fn.Rcs: return Cat.Rcs;
+            case Fn.Gyros: return Cat.Gyros;
+            case Fn.Reactors: return Cat.Reactors;
+            case Fn.Batteries: return Cat.Batteries;
+            case Fn.Solar: return Cat.Solar;
+            case Fn.O2Gen: return Cat.Generators;
+            case Fn.Vents: return Cat.Vents;
+            case Fn.Tanks: return Cat.Water;
+            case Fn.Beacons: case Fn.Laser: return Cat.Comms;
+            case Fn.Doors: return Cat.Doors;
+            case Fn.Weapons: return Cat.Weapons;
+            case Fn.Sensors: return Cat.Sensors;
+            case Fn.Cargo: return Cat.Cargo;
+            case Fn.Airlocks: return Cat.Airlocks;
+            default: return null;
+        }
     }
 
     public const int OverheadL = 0, OverheadR = 1, ThrustCtl = 2, Telemetry = 3, Docking = 4, Reticle = 5, Board = 6, Scanner = 7, Whole = 8, Columns = 9;
@@ -704,8 +736,15 @@ internal static partial class Cockpit
             new[] { "ANTENNA", "RELAY" }, new[] { "BEACON", "RELAY" }, new[] { "LASER", "LINK" }, new[] { "SENSOR", "ARRAY" },
         };
         float[] col = { 30, 208, 388, 566 };
-        Hot(p, col[3], 198 + 2 * 96, 126, 62, Fn.Lights);
-        Hot(p, col[0], 198 + 3 * 96, 126, 62, Fn.Antennas);
+        Fn[] keys =
+        {
+            Fn.Tanks, Fn.Count, Fn.Drives, Fn.Drives, Fn.Batteries, Fn.Solar, Fn.Rcs, Fn.Gyros,
+            Fn.Vents, Fn.O2Gen, Fn.Doors, Fn.Lights, Fn.Antennas, Fn.Beacons, Fn.Laser, Fn.Sensors,
+        };
+        for (int i = 0; i < 16; i++) Hot(p, col[i % 4], 198 + i / 4 * 96, 126, 62, keys[i]);
+        ScreenUi.Opens(p, col[1], 198, 126, 62, Cat.Oxygen);
+        Hot(p, 770, 210, 108, 60, Fn.Reactors);
+        Hot(p, 770, 210 + 3 * 96, 108, 60, Fn.Weapons);
         Hot(p, 770, 210 + 96, 108, 60, Fn.Damp);
         Hot(p, 770, 210 + 2 * 96, 108, 60, Fn.Connectors);
         for (int r = 0; r < 4; r++)

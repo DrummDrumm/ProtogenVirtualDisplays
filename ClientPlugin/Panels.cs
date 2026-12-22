@@ -160,6 +160,16 @@ internal static class Panels
         {
             if (In(x + w / 2, y + h / 2)) (p as Cockpit.IZones)?.Zone(X(x), Y(y), w * fx, h * fy, fn);
         }
+        public void Press(float x, float y, float w, float h, Action press)
+        {
+            if (In(x + w / 2, y + h / 2)) (p as Cockpit.IZones)?.Press(X(x), Y(y), w * fx, h * fy, press);
+        }
+        public void Wheel(float x, float y, float w, float h, Action<int> turn)
+        {
+            // a list may reach past the panel: the part that shows
+            float x0 = Math.Max(x, l), y0 = Math.Max(y, t), x1 = Math.Min(x + w, r), y1 = Math.Min(y + h, b);
+            if (x1 > x0 && y1 > y0) (p as Cockpit.IZones)?.Wheel(X(x0), Y(y0), (x1 - x0) * fx, (y1 - y0) * fy, turn);
+        }
         private readonly ReactorApp.IPaint p;
         private readonly RectangleF screen, box;
         private readonly float l, t, r, b, grow, fx, fy;
@@ -229,5 +239,69 @@ internal static class Panels
         {
             if (In(cx, cy)) p.Image(hud, lcd, X(cx), Y(cy), w * fx, h * fy, rot, c);
         }
+    }
+}
+
+/// <summary>The kinds of block a screen's key can open a list of.</summary>
+internal enum Cat { Damaged, Drives, Rcs, Gyros, Reactors, Batteries, Solar, Water, Oxygen, Hydrogen, Generators, Vents, Doors, Lights, Comms, Dock, Cargo, Weapons, Sensors, Airlocks, Gravity, Medical }
+
+/// <summary>
+/// What the mouse does on one virtual screen or HUD panel: how far its lists are scrolled, and what its keys open. An LCD
+/// has none (Now is null): its lists stay at the top and nothing is clickable.
+/// </summary>
+internal sealed class ScreenUi
+{
+    /// <summary>The screen being drawn.</summary>
+    internal static ScreenUi Now;
+
+    public readonly CommsConsole.View Comms = new CommsConsole.View();
+    /// <summary>The sensors' contacts shown: -1 all, 0 friendly, 1 neutral, 2 hostile.</summary>
+    public int Filter = -1;
+    /// <summary>Opens the list of those blocks, or another app on this screen, or steps back. Null where a click zooms in first.</summary>
+    public Action<Cat> Open;
+    public Action<string> Go;
+    public Action Back;
+    private readonly Dictionary<string, int> tops = new Dictionary<string, int>();
+
+    /// <summary>A list's first row, and what a notch of the wheel does to it (null: it all fits). start: where it is until scrolled.</summary>
+    public static int Top(string list, int count, int rows, int step, int start, out Action<int> turn)
+    {
+        turn = null;
+        int last = Math.Max(0, (count - rows + step - 1) / step * step);
+        start = Math.Max(0, Math.Min(last, start));
+        var ui = Now;
+        if (ui == null || last == 0 || rows <= 0) return start;
+        int top = ui.tops.TryGetValue(list, out int at) ? Math.Max(0, Math.Min(last, at)) : start;
+        turn = up =>
+        {
+            int to = Math.Max(0, Math.Min(last, top - up * step));
+            if (to == start) ui.tops.Remove(list); else ui.tops[list] = to;
+        };
+        return top;
+    }
+
+    /// <summary>A list drawn in that box, scrolled by the wheel over it: its first row.</summary>
+    public static int Scroll(DriveStatus.Pen p, string list, float x0, float y0, float x1, float y1, int count, int rows, int step = 1, int start = 0)
+    {
+        int top = Top(list, count, rows, step, start, out var turn);
+        if (turn != null) (p.P as Cockpit.IZones)?.Wheel(p.X + x0 * p.K, p.Y + y0 * p.K, (x1 - x0) * p.K, (y1 - y0) * p.K, turn);
+        return top;
+    }
+
+    public static void Press(DriveStatus.Pen p, float x, float y, float w, float h, Action press)
+    {
+        if (Now != null && y <= p.MaxY) (p.P as Cockpit.IZones)?.Press(p.X + x * p.K, p.Y + y * p.K, w * p.K, h * p.K, press);
+    }
+
+    /// <summary>A key that opens the list of the blocks it stands for.</summary>
+    public static void Opens(DriveStatus.Pen p, float x, float y, float w, float h, Cat? cat)
+    {
+        if (cat.HasValue && Now?.Open is Action<Cat> open) Press(p, x, y, w, h, () => open(cat.Value));
+    }
+
+    /// <summary>A menu tab that shows another app on this screen.</summary>
+    public static void Goes(DriveStatus.Pen p, float x, float y, float w, float h, string key)
+    {
+        if (key != null && Now?.Go is Action<string> go) Press(p, x, y, w, h, () => go(key));
     }
 }

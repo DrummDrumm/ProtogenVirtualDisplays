@@ -66,14 +66,16 @@ internal static class VdHelp
             "or a camera's own Show on virtual screen action.\n" +
             "- CAM - Camera groups: every camera group on one screen, with a hotbar along the bottom. Step along it with the toolbar's Virtual Screens: " +
             "next / previous camera group; next / previous camera steps through the shown group.\n" +
-            "- Ship apps: with the mouse key held, click a console's panel to zoom into it (< BACK or right click returns), PANELS for a list of them, "+
-            "DETAILS for the blocks behind it with their switches (ALL OFF takes a second press).\n" +
-            "- Cockpit apps: with the mouse key held, click their dampener, light, gear or connector and antenna keys (as Z, L, P and O).\n" +
+            "- Ship apps, on the virtual screens and the HUD panels alike: with the mouse key held, click a console's panel to zoom into it (< BACK or right click returns), PANELS for a list of them, "+
+            "DETAILS for the blocks behind it with their switches (ALL OFF takes a second press; the wheel turns the pages). The buttons show while the mouse is over the screen.\n" +
+            "- Keys and lists on the ship apps: a key, lamp or tab that stands for blocks (GEN, BATT, DRV, a lamp) opens DETAILS at those blocks, and the mouse wheel scrolls any list longer than its box: guns, tanks, rooms, doors, contacts, alerts, cargo. On the two whole consoles, zoom into a screen first. FILT on the sensors screen steps through all, hostile, neutral and friendly.\n" +
+            "- Comms: click GLOBAL, FACTION or PRIVATE to list only those messages (again for all), and FRIENDLY, NEUTRAL or HOSTILE for the signals. The mouse wheel scrolls the messages, the signals and the terminal log.\n" +
+            "- Cockpit apps: with the mouse key held, click their dampener, light, gear or connector and antenna keys (as Z, L, P and O). The other keys open DETAILS at their blocks.\n" +
             "- Clicking: hold Ctrl+Alt (the cursor key all the Protogen plugins share; change it in the settings) for a mouse cursor, then click a hotbar slot, a camera's mark above it, or a group screen's picture " +
             "(left: next camera, right: the one before). The mouse wheel over a camera's screen zooms its picture (up: in). Let go to return to the game.\n" +
             "- CAM - Target camera: the Target View plugin's picture of your locked target, on this screen. It's on your HUD while you zoom it or aim in it.\n" +
             "- DOCK - Docking Assist and CAM - Dock camera: need the Docking Solutions plugin.\n" +
-            "- MAP - System map: needs the SDX2 System Map plugin. ROUTE - Route info: needs its Route Planner.\n" +
+            "- MAP - System map: needs the 3D Star Map plugin. ROUTE - Route info: needs its Route Planner.\n" +
             "- DMG - Hull, Damage log, View 1-4: need the Damage Control plugin (it sets the views' sides in its own settings).\n" +
             "- Other plugins and mods can add their own apps. One that isn't loaded shows \"(not loaded)\" here and a note on its screen."),
 
@@ -105,7 +107,7 @@ internal static class VdHelp
             "- Protogen Star Map mod: the screens and HUD panels step aside while its full-screen map is open, and any that would cover its small map beside Flip and Burn's list aren't drawn while that's up.\n" +
             "- Target View: its picture shows on the screen while it's in view, and is back in its usual spot when the screens go.\n" +
             "- Camera Overlays: its overlay (frame, range, crosshair and camera details, as set in its own settings) replaces the plain frame on camera screens.\n" +
-            "- SDX2 System Map: the system map app. Its Route Planner: the route info app.\n" +
+            "- 3D Star Map: the system map app. Its Route Planner: the route info app.\n" +
             "- Damage Control: the hull, damage log and view apps.\n" +
             "- Other plugins: apps and a colour theme through the API."),
 

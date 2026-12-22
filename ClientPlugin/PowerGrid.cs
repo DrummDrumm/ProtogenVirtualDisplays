@@ -66,12 +66,19 @@ internal static partial class PowerGrid
         string[] menu = { "SHIP", "POWER", "DRIVES", "CARGO", "COMMS", "SENSORS", "HELP" };
         for (int i = 0; i < menu.Length; i++) T(pen, menu[i], 44 + i * 92, 43, 9, i == 1 ? OrL : Or);
 
+        string[] tabs = { ShipApps.Hull, null, ShipApps.Drives, ShipApps.Cargo, ShipApps.Comms, ShipApps.AviSensors, null };
+        for (int i = 0; i < tabs.Length; i++) ScreenUi.Goes(pen, 38 + i * 92, 35, 88, 17, tabs[i]);
+
         // ---- left rail: keys for where the power goes, the sources, a lamp block and the drives
         for (int i = 0; i < 4; i++) Key(pen, 20, 94 + i * 53, 38, 0, UseNames[i], d.Use[i] > 0.0005);
         Key(pen, 20, 94 + 4 * 53, 38, 1, "BUS", d.Out > 0);
         Key(pen, 20, 94 + 5 * 53, 38, 1, "R" + Math.Max(1, d.Reactors), d.ReactorsOn > 0);
         Key(pen, 20, 94 + 6 * 53, 38, 2, "B" + Math.Max(1, d.Batteries), d.Batteries > 0);
         Key(pen, 20, 94 + 7 * 53, 38, 2, "S" + Math.Max(1, d.Solars), d.SolarMW > 0.0005);
+        var lists = new Cat?[] { Cat.Drives, Cat.Rcs, Cat.Vents, null, null, Cat.Reactors, Cat.Batteries, Cat.Solar };
+        for (int i = 0; i < lists.Length; i++) ScreenUi.Opens(pen, 20, 94 + i * 53, 38, 38, lists[i]);
+        ScreenUi.Opens(pen, 20, 628, 38, 38, Cat.Drives);
+        ScreenUi.Opens(pen, 20, 680, 38, 38, Cat.Drives);
         bool[] lamps = { d.ReactorsOn > 0, d.BatIn > 0.0005, d.BatOut > 0.0005, d.SolarMW > 0.0005, overload && blink, d.DrivesLit > 0 };
         for (int i = 0; i < 6; i++)
         {

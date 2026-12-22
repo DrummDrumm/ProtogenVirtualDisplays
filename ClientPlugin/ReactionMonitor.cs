@@ -210,12 +210,27 @@ internal static class ReactionMonitor
             float y = y0 + i * dy;
             var c = st == 3 ? Red : st == 2 ? Amb : st == 1 ? Cy : Grn;
             bool lit = st > 0 && (st < 3 || (int)(t * 2) % 2 == 0);
+            ScreenUi.Opens(pen, x, y, 60, 60, ListOf(name, d));
             pen.Text(name, x + 30, y - 16, 7, c, Align.Center);
             pen.Rect(x, y, 60, 60, Mix(c, Bg, 0.75f));
             pen.Box(x, y, x + 60, y + 60, 2.5f, c);
             pen.Box(x + 10, y + 10, x + 50, y + 50, 2, c);
             pen.Rect(x + 18, y + 18, 24, 24, lit ? c : new Color(10, 12, 12));
             pen.Box(x + 18, y + 18, x + 42, y + 42, 1, c);
+        }
+    }
+
+    /// <summary>The blocks a lamp is about.</summary>
+    private static Cat ListOf(string lamp, DriveStatus.Data d)
+    {
+        switch (lamp)
+        {
+            case "REA": case "PWR": case "LOAD": return Cat.Reactors;
+            case "BAT": return Cat.Batteries;
+            case "O2": return Cat.Oxygen;
+            case "INTG": return Cat.Damaged;
+            case "MASS": case "FEED": return d.Electric ? Cat.Batteries : d.PropGas == "Hydrogen" ? Cat.Hydrogen : Cat.Water;
+            default: return Cat.Drives;
         }
     }
 
@@ -231,6 +246,7 @@ internal static class ReactionMonitor
             bool lit = i < d.DrivesLit;
             var col = lit ? Cy : Gry;
             pen.Box(x, yy, x + 60, yy + 50, 1.5f, col);
+            ScreenUi.Opens(pen, x, yy, 60, 50, Cat.Drives);
             pen.Ring(x + 21, yy + 18, 8, 2, col, lit ? col : Bg);
             pen.Ring(x + 39, yy + 21, 8, 2, col, Bg);
             pen.Ring(x + 29, yy + 35, 10, 2, col, lit ? Mix(col, Bg, 0.5f) : Bg);

@@ -168,8 +168,9 @@ internal static partial class FeedControl
         p.Line(tx + 200, y0 + 150, busX, y0 + 150, 1.5f, Line);
         if (nd > 0) p.Line(busX, dTop + 12, busX, dTop + (nd - 1) * dStep + 12, 1.5f, Line);
         else T(p, "NO DRIVES", busX + 10, y0 + 150, 8, TxtD);
-        for (int i = 0; i < nd; i++) Lead(p, busX, x1 - 40, dTop + i * dStep + 12, d.Drives[i], t);
-        if (d.Drives.Count > nd) T(p, "+" + (d.Drives.Count - nd) + " MORE", x1 - 40, dTop + nd * dStep + 4, 7, TxtD, Align.Right);
+        int dt = ScreenUi.Scroll(p, "drives", busX, dTop - 16, x1 - 28, dTop + nd * dStep, d.Drives.Count, nd);
+        for (int i = 0; i < nd; i++) Lead(p, busX, x1 - 40, dTop + i * dStep + 12, d.Drives[dt + i], t);
+        if (d.Drives.Count > dt + nd) T(p, "+" + (d.Drives.Count - dt - nd) + " MORE", x1 - 40, dTop + nd * dStep + 4, 7, TxtD, Align.Right);
 
         float sy = Math.Max(y0 + 330, dTop + Math.Max(1, nd) * dStep + 60);
         Node(p, tx, sy, "STORE", d.Electric ? "POWER" : d.Tanks == 0 ? "NO TANKS" : Pct(d.Water) + (d.Stock > 0 ? " · " + d.Stock + " STOCK" : ""), d.Tanks > 0 ? Line : TxtD);
@@ -181,8 +182,9 @@ internal static partial class FeedControl
             p.Line(tx + 80, sy, sBus, sy, 1.5f, Line);
             p.Line(sBus, sy, sBus, sTop + (nt - 1) * dStep, 1.5f, Line);
         }
-        for (int i = 0; i < nt; i++) Lead(p, sBus, x1 - 40, sTop + i * dStep, d.TankLeaves[i], t);
-        if (d.TankLeaves.Count > nt) T(p, "+" + (d.TankLeaves.Count - nt) + " MORE", x1 - 40, sTop + nt * dStep - 8, 7, TxtD, Align.Right);
+        int tt = ScreenUi.Scroll(p, "tanks", sBus, sTop - 24, x1 - 28, sTop + nt * dStep - 12, d.TankLeaves.Count, nt);
+        for (int i = 0; i < nt; i++) Lead(p, sBus, x1 - 40, sTop + i * dStep, d.TankLeaves[tt + i], t);
+        if (d.TankLeaves.Count > tt + nt) T(p, "+" + (d.TankLeaves.Count - tt - nt) + " MORE", x1 - 40, sTop + nt * dStep - 8, 7, TxtD, Align.Right);
 
         // ---- the lamps along the bottom
         var lamps = new (string L, bool On, Color C)[]
@@ -194,6 +196,7 @@ internal static partial class FeedControl
         for (int i = 0; i < 6; i++)
         {
             float lx = x0 + 28 + i * (lw + 8), ly = y1 - 50;
+            ScreenUi.Opens(p, lx, ly, lw, 28, i < 3 ? Cat.Drives : i == 3 ? Cat.Damaged : d.Electric ? Cat.Batteries : d.Prop == "WATER" ? Cat.Water : Cat.Hydrogen);
             var l = lamps[i];
             if (l.On) p.Rect(lx, ly, lw, 28, l.C);
             p.Box(lx, ly, lx + lw, ly + 28, 1.2f, l.On ? l.C : GoldD);

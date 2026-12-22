@@ -103,9 +103,11 @@ internal static partial class Services
         T(p, d.Needs.Count == 0 ? "ATTENTION" : "ATTENTION  " + d.Needs.Count, x0 + 8, y0 + 8, 7, Name);
         int n = Math.Min(14, d.Needs.Count);
         if (n == 0) T(p, "ALL OK", (x0 + x1) / 2, 140, 12, Lime, Align.Center);
+        ScreenUi.Opens(p, x0, y0, x1 - x0, 16, Cat.Damaged);
+        int top = ScreenUi.Scroll(p, "needs", x0, y0, x1, 470, d.Needs.Count, n);
         for (int i = 0; i < n; i++)
         {
-            var r = d.Needs[i];
+            var r = d.Needs[top + i];
             float y = y0 + 34 + i * 28;
             var c = r.State == 3 ? (blink ? Red : Mix(Red, Panel, 0.5f)) : Amb;
             p.Rect(x0, y - 9, 6, 18, c);
@@ -113,7 +115,7 @@ internal static partial class Services
             T(p, r.Problem, x1, y - 2, 6, c, Align.Right);
             if (!float.IsNaN(r.V)) p.Rect(x0 + 12, y + 8, (x1 - x0 - 12) * MathHelper.Clamp(r.V, 0, 1), 2, Mix(c, Panel, 0.3f));
         }
-        if (d.Needs.Count > n) T(p, "+" + (d.Needs.Count - n) + " MORE", x1, 462, 6, TxtD, Align.Right);
+        if (d.Needs.Count > top + n) T(p, "+" + (d.Needs.Count - top - n) + " MORE", x1, 462, 6, TxtD, Align.Right);
     }
 
     // ------------------------------------------------------------------ left: pills, squares, arrows, modules
@@ -132,15 +134,16 @@ internal static partial class Services
         // two columns of pills: vents, doors
         T(p, "VENT", 92, 54, 7, TxtD, Align.Center);
         T(p, "DOOR", 140, 54, 7, TxtD, Align.Center);
+        int vt = ScreenUi.Scroll(p, "vents", 70, 46, 115, 274, d.Vents.Count, 9), dt = ScreenUi.Scroll(p, "doors", 117, 46, 162, 274, d.Doors.Count, 9);
         for (int i = 0; i < 9; i++)
         {
             float y = 72 + i * 21;
             // a pill per vent and door the ship has, no empty ones under them
-            if (i < d.Vents.Count) Pill(p, 92, y, d.Vents[i], blink);
-            if (i < d.Doors.Count) Pill(p, 140, y, d.Doors[i], blink);
+            if (vt + i < d.Vents.Count) Pill(p, 92, y, d.Vents[vt + i], blink);
+            if (dt + i < d.Doors.Count) Pill(p, 140, y, d.Doors[dt + i], blink);
         }
-        if (d.Vents.Count > 9) T(p, "+" + (d.Vents.Count - 9), 92, 268, 6, TxtD, Align.Center);
-        if (d.Doors.Count > 9) T(p, "+" + (d.Doors.Count - 9), 140, 268, 6, TxtD, Align.Center);
+        if (d.Vents.Count > vt + 9) T(p, "+" + (d.Vents.Count - vt - 9), 92, 268, 6, TxtD, Align.Center);
+        if (d.Doors.Count > dt + 9) T(p, "+" + (d.Doors.Count - dt - 9), 140, 268, 6, TxtD, Align.Center);
         // the three fill squares
         var sq = new (string L, float V, bool Low)[] { ("O2", d.O2, d.O2 < 0.2f), (d.Gas2Short, d.Water, d.Water < 0.1f), ("PWR", d.Pwr, d.Pwr < 0.15f) };
         for (int i = 0; i < 3; i++)
@@ -167,9 +170,11 @@ internal static partial class Services
         }
         // the module buttons
         var mods = new (string L, int On, int N)[] { ("GEN", d.GensOn, d.Gens), ("VENT", d.VentsSealed, d.VentCount), ("GRAV", d.GravOn, d.Grav), ("MED", d.MedOn, d.Med) };
+        var lists = new Cat?[] { Cat.Generators, Cat.Vents, Cat.Gravity, Cat.Medical };
         for (int i = 0; i < 4; i++)
         {
             float x = 236, y = 282 + i * 46;
+            ScreenUi.Opens(p, x, y, 120, 30, lists[i]);
             var m = mods[i];
             bool lit = m.On > 0;
             p.Rect(x, y, 120, 30, lit ? Mix(Yel, Panel, 0.75f) : PanelD);
@@ -239,9 +244,11 @@ internal static partial class Services
         p.Rect(x0 + 10, y0 + 10, x1 - x0 - 20, 14, Lime);
         T(p, "STATUS", (x0 + x1) / 2, y0 + 17, 6, Name, Align.Center);
         var dl = new (string L, int On, int N)[] { ("SEAL", d.VentsSealed, d.VentCount), ("DOOR", d.DoorsClosed, d.DoorCount), ("DOCK", d.DocksLocked, d.Docks), ("GEN", d.GensOn, d.Gens), ("GRAV", d.GravOn, d.Grav), ("MED", d.MedOn, d.Med) };
+        var lists = new Cat?[] { Cat.Vents, Cat.Doors, Cat.Dock, Cat.Generators, Cat.Gravity, Cat.Medical };
         for (int i = 0; i < 6; i++)
         {
             float cx = x0 + 42 + (i % 2) * 66, cy = y0 + 62 + (i / 2) * 76;
+            ScreenUi.Opens(p, cx - 24, cy - 24, 48, 62, lists[i]);
             var m = dl[i];
             float f = m.N > 0 ? (float)m.On / m.N : 0;
             p.Dot(cx, cy, 22, Mix(Wh, Panel, 0.85f));
@@ -273,9 +280,10 @@ internal static partial class Services
         p.Line(x0, 446, x1, 446, 2, Yel);
         int n = Math.Min(4, d.Tanks.Count);
         if (n == 0) T(p, "NO TANKS", (x0 + x1) / 2, 250, 8, TxtD, Align.Center);
+        int top = ScreenUi.Scroll(p, "tanks", x0, y0, x1, 446, d.Tanks.Count, n);
         for (int i = 0; i < n; i++)
         {
-            var tk = d.Tanks[i];
+            var tk = d.Tanks[top + i];
             float y = y0 + 14 + i * 94;
             // the graph thumbnail: a light card with cyan history bars
             p.Rect(x0 + 4, y, 44, 72, Mix(Wh, Panel, 0.15f));
@@ -293,12 +301,14 @@ internal static partial class Services
             T(p, "STATUS " + tk.Status, x0 + 56, y + 44, 6, Txt);
             T(p, "CAP " + tk.Cap, x0 + 56, y + 58, 6, Txt);
         }
-        if (d.Tanks.Count > n) T(p, "+" + (d.Tanks.Count - n) + " MORE", x1 - 8, 438, 6, TxtD, Align.Right);
+        if (d.Tanks.Count > top + n) T(p, "+" + (d.Tanks.Count - top - n) + " MORE", x1 - 8, 438, 6, TxtD, Align.Right);
         // the boxes and dots along the bottom of the left part
         var bxs = new[] { "V" + d.VentCount, "D" + d.DoorCount, "A" + d.AirlockCount, "T" + d.TankCount, "G" + d.Gens, "L" + d.Lights, "M" + d.Med };
+        var boxes = new Cat?[] { Cat.Vents, Cat.Doors, Cat.Airlocks, d.Gas2 == "WATER" ? Cat.Water : Cat.Hydrogen, Cat.Generators, Cat.Lights, Cat.Medical };
         for (int i = 0; i < bxs.Length; i++)
         {
             float bx = 440 + i * 54;
+            ScreenUi.Opens(p, bx, 456, 46, 20, boxes[i]);
             p.Box(bx, 456, bx + 46, 476, 1.5f, Yel);
             T(p, bxs[i], bx + 23, 466, 6, Txt, Align.Center);
         }

@@ -55,9 +55,10 @@ internal static partial class Services
         T(p, "ROOMS  " + d.VentsSealed + "/" + d.VentCount + " SEALED", x0 + 14, 80, 8, Yel);
         int n = Math.Min(13, d.Rooms.Count);
         if (n == 0) T(p, d.VentCount == 0 ? "NO VENTS" : "ALL SEALED", (x0 + x1) / 2, 300, 9, d.VentCount == 0 ? TxtD : Lime, Align.Center);
+        int top = ScreenUi.Scroll(p, "rooms", x0, 62, x1, 566, d.Rooms.Count, n);
         for (int i = 0; i < n; i++)
         {
-            var r = d.Rooms[i]; float y = 112 + i * 34;
+            var r = d.Rooms[top + i]; float y = 112 + i * 34;
             Pill(p, x0 + 34, y, r.State, blink);
             T(p, Clip(r.Name.ToUpperInvariant(), 20), x0 + 60, y - 6, 7, Txt);
             var c = r.State == 3 ? Red : r.State == 2 ? Amb : r.State == 1 ? Lime : TxtD;
@@ -66,7 +67,7 @@ internal static partial class Services
             p.Rect(x0 + 60, y + 7, (x1 - x0 - 140) * V(r.Air), 5, c);
             T(p, Pct(r.Air), x1 - 14, y + 9, 6.5f, Txt, Align.Right);
         }
-        if (d.Rooms.Count > n) T(p, "+" + (d.Rooms.Count - n) + " MORE", x1 - 14, 556, 6, TxtD, Align.Right);
+        if (d.Rooms.Count > top + n) T(p, "+" + (d.Rooms.Count - top - n) + " MORE", x1 - 14, 556, 6, TxtD, Align.Right);
 
         // the doors
         x0 = 490; x1 = 772;
@@ -78,15 +79,16 @@ internal static partial class Services
         int nd = Math.Min(15, open.Count);
         bool none = d.DoorCount + d.AirlockCount == 0;
         if (nd == 0) T(p, none ? "NO DOORS" : "ALL CLOSED", (x0 + x1) / 2, 300, 9, none ? TxtD : Lime, Align.Center);
+        top = ScreenUi.Scroll(p, "open doors", x0, 62, x1, 566, open.Count, nd);
         for (int i = 0; i < nd; i++)
         {
-            var r = open[i]; float y = 110 + i * 30;
+            var r = open[top + i]; float y = 110 + i * 30;
             Pill(p, x0 + 32, y, r.State, blink && r.State == 3);
             T(p, Clip(r.Name.ToUpperInvariant(), 18), x0 + 58, y, 7, Txt);
             var c = r.State == 3 ? Red : r.State == 2 ? Amb : r.State == 1 ? Lime : TxtD;
             T(p, StateText(r.State, true), x1 - 12, y, 6.5f, c, Align.Right);
         }
-        if (open.Count > nd) T(p, "+" + (open.Count - nd) + " MORE", x1 - 12, 556, 6, TxtD, Align.Right);
+        if (open.Count > top + nd) T(p, "+" + (open.Count - top - nd) + " MORE", x1 - 12, 556, 6, TxtD, Align.Right);
         if (d.Leaks > 0 && blink) T(p, "AIR LEAK " + d.Leaks, 400, 33, 9, Red, Align.Center);
     }
 
@@ -120,9 +122,11 @@ internal static partial class Services
         p.Rect(bx0 + 10, 72, bx1 - bx0 - 20, 16, Lime);
         T(p, "STATUS", (bx0 + bx1) / 2, 80, 7, Name, Align.Center);
         var dl = new (string L, int On, int N)[] { ("SEAL", d.VentsSealed, d.VentCount), ("DOOR", d.DoorsClosed, d.DoorCount), ("DOCK", d.DocksLocked, d.Docks), ("GEN", d.GensOn, d.Gens), ("GRAV", d.GravOn, d.Grav), ("MED", d.MedOn, d.Med) };
+        var lists = new Cat?[] { Cat.Vents, Cat.Doors, Cat.Dock, Cat.Generators, Cat.Gravity, Cat.Medical };
         for (int i = 0; i < 6; i++)
         {
             float cx = bx0 + 46 + (i % 3) * 90, cy = 140 + (i / 3) * 100;
+            ScreenUi.Opens(p, cx - 32, cy - 32, 64, 82, lists[i]);
             var m = dl[i];
             float f = m.N > 0 ? (float)m.On / m.N : 0;
             p.Dot(cx, cy, 30, Mix(Wh, Panel, 0.85f));
@@ -153,9 +157,10 @@ internal static partial class Services
         // up to eight cards, two columns
         int n = Math.Min(8, d.Tanks.Count);
         if (n == 0) T(p, "NO GAS TANKS", 280, 300, 9, TxtD, Align.Center);
-        for (int i = 0; i < n; i++)
+        int top = ScreenUi.Scroll(p, "tank cards", 30, 62, 534, 566, d.Tanks.Count, n, 2);
+        for (int i = 0; i < n && top + i < d.Tanks.Count; i++)
         {
-            var tk = d.Tanks[i];
+            var tk = d.Tanks[top + i];
             float x = 30 + (i % 2) * 258, y = 62 + (i / 2) * 126;
             p.Box(x, y, x + 246, y + 114, 1.5f, Yel);
             // the graph
@@ -173,7 +178,7 @@ internal static partial class Services
             T(p, "STATUS " + tk.Status, x + 88, y + 76, 7, tc);
             T(p, "CAP " + tk.Cap, x + 88, y + 94, 7, Txt);
         }
-        if (d.Tanks.Count > n) T(p, "+" + (d.Tanks.Count - n) + " MORE", 534, 572, 6, TxtD, Align.Right);
+        if (d.Tanks.Count > top + n) T(p, "+" + (d.Tanks.Count - top - n) + " MORE", 534, 572, 6, TxtD, Align.Right);
 
         // the name pane, with the totals under the name
         float x0 = 560, y0 = 62, x1 = 772, y1 = 566;
