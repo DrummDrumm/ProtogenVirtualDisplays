@@ -534,7 +534,7 @@ internal static class SecondScreen
 
         protected override CreateParams CreateParams
         {
-            get { var p = base.CreateParams; p.ExStyle |= 0x08000000 /* WS_EX_NOACTIVATE */ | 0x00040000 /* WS_EX_APPWINDOW */; return p; }
+            get { var p = base.CreateParams; p.ExStyle = SecondScreenHub.Listed(p.ExStyle, full); return p; }
         }
 
         // Fingers come as pointer messages, so Windows moves no mouse with them (the game would steer the ship by it):
@@ -593,6 +593,7 @@ internal static class SecondScreen
                         var b = Bounds;
                         Bounds = new Rectangle(b.X + b.Width / 8, b.Y + b.Height / 8, b.Width * 3 / 4, b.Height * 3 / 4);
                     }
+                    SecondScreenHub.Relist(this);
                 }));
             }
             catch { }
