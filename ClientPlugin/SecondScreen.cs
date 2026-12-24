@@ -512,9 +512,9 @@ internal static class SecondScreen
             MinimumSize = new Size(240, 160);
             if (fill) { FormBorderStyle = FormBorderStyle.None; Bounds = monitor; }
             else { FormBorderStyle = FormBorderStyle.Sizable; Bounds = new Rectangle(monitor.X + 60, monitor.Y + 60, Math.Min(1280, monitor.Width - 120), Math.Min(800, monitor.Height - 120)); }
+            HandleCreated += (s, e) => SecondScreenHub.TouchReady(this); // before Sized, which creates the handle
             Sized();
             FormClosed += (s, e) => gone = true;
-            HandleCreated += (s, e) => SecondScreenHub.TouchReady(this);
             ResizeBegin += (s, e) => moving = true;
             ResizeEnd += (s, e) => moving = false;
             Resize += (s, e) => Sized();
