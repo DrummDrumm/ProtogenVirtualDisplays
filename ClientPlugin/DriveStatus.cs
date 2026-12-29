@@ -91,17 +91,18 @@ internal static class DriveStatus
     internal static string GasLabel(string gas) => gas == null ? "PWR" : gas == "Water" ? "H2O" : gas == "Hydrogen" ? "H2" : gas == "Oxygen" ? "O2"
         : gas.Length > 4 ? gas.Substring(0, 4).ToUpperInvariant() : gas.ToUpperInvariant();
 
-    /// <summary>The SDX2 drives: subtype key (make + size) → model, water L/s at full thrust, signal weight.</summary>
-    private static readonly Dictionary<string, (string Model, double Fuel, float Weight)> Models = new Dictionary<string, (string, double, float)>(StringComparer.OrdinalIgnoreCase)
+    /// <summary>The SDX2 drives: subtype key (make + size) → model, signal weight. What they burn comes from
+    /// their definitions; the weight is the drive's Spectrum MaxStrength x Gain² there, over 48e9 (a plume seen as Strong at 98 km).</summary>
+    private static readonly Dictionary<string, (string Model, float Weight)> Models = new Dictionary<string, (string, float)>(StringComparer.OrdinalIgnoreCase)
     {
-        ["Civilian3x3"] = ("ROCKHOPPER", 7.69, 1), ["Civilian5x5"] = ("ESQUIBLE", 17.05, 2), ["Civilian7x7"] = ("SOLOMON", 37.69, 4),
-        ["Industrial7x7"] = ("CANTERBURY", 55.77, 4), ["Industrial9x9"] = ("SCOPULI", 96.15, 6),
-        ["OpaMilitary3x3"] = ("MICHIO", 10.26, 1), ["OpaMilitary5x5"] = ("KAMINA", 17.95, 2), ["OpaMilitary7x7"] = ("GATAMANG", 32.05, 4),
-        ["McrnMilitary3x3"] = ("MORRIGAN", 10.9, 1), ["McrnMilitary5x5"] = ("TACHI", 20, 2), ["McrnMilitary7x7"] = ("SCIROCCO", 35.9, 4),
-        ["UnnMilitary3x3"] = ("PHANTOM", 12.18, 1), ["UnnMilitary5x5"] = ("LEONIDAS", 22.44, 2), ["UnnMilitary7x7"] = ("XERXES", 41.03, 4),
+        ["Civilian3x3"] = ("ROCKHOPPER", 0.333f), ["Civilian5x5"] = ("ESQUIBLE", 1), ["Civilian7x7"] = ("SOLOMON", 3),
+        ["Industrial7x7"] = ("CANTERBURY", 4), ["Industrial9x9"] = ("SCOPULI", 8),
+        ["OpaMilitary3x3"] = ("MICHIO", 0.933f), ["OpaMilitary5x5"] = ("KAMINA", 2.8f), ["OpaMilitary7x7"] = ("GATAMANG", 8.4f),
+        ["McrnMilitary3x3"] = ("MORRIGAN", 1.6f), ["McrnMilitary5x5"] = ("TACHI", 4.8f), ["McrnMilitary7x7"] = ("SCIROCCO", 14.4f),
+        ["UnnMilitary3x3"] = ("PHANTOM", 1.333f), ["UnnMilitary5x5"] = ("LEONIDAS", 4), ["UnnMilitary7x7"] = ("XERXES", 12),
     };
 
-    private static (string Make, string Model, string Size, double Fuel, float Weight) Model(string sub)
+    private static (string Make, string Model, string Size, float Weight) Model(string sub)
     {
         string key = sub.Substring("sdx_drive".Length);
         if (key.EndsWith("Mes", StringComparison.OrdinalIgnoreCase)) key = key.Substring(0, key.Length - 3);
@@ -112,20 +113,20 @@ internal static class DriveStatus
             : key.StartsWith("Unn", StringComparison.OrdinalIgnoreCase) ? "UNN" : "";
         int x = key.IndexOf('x');
         string size = x > 0 && x + 1 < key.Length ? key.Substring(x - 1, 3) : "";
-        if (key.StartsWith("Torch", StringComparison.OrdinalIgnoreCase)) return ("", "TORCH", size, double.NaN, 1f / 3);
-        if (!small && Models.TryGetValue(key, out var m)) return (make, m.Model, size, m.Fuel, m.Weight);
-        return (make, small ? "SMALL DRIVE" : "DRIVE", size, double.NaN, size.StartsWith("9") ? 6 : size.StartsWith("7") ? 4 : size.StartsWith("5") ? 2 : 1);
+        if (key.StartsWith("Torch", StringComparison.OrdinalIgnoreCase)) return ("", "TORCH", size, 1f / 12);
+        if (!small && Models.TryGetValue(key, out var m)) return (make, m.Model, size, m.Weight);
+        return (make, small ? "SMALL DRIVE" : "DRIVE", size, size.StartsWith("9") ? 6 : size.StartsWith("7") ? 4 : size.StartsWith("5") ? 2 : 1);
     }
 
     /// <summary>A plain (not SDX2) thruster: its name without "thruster", its footprint; the burn comes from its definition.</summary>
-    private static (string Make, string Model, string Size, double Fuel, float Weight) Plain(MyCubeBlock b)
+    private static (string Make, string Model, string Size, float Weight) Plain(MyCubeBlock b)
     {
         var def = b.BlockDefinition;
         string name = (def?.DisplayNameText ?? b.DisplayNameText ?? "THRUSTER").ToUpperInvariant().Replace(" THRUSTER", "").Replace("THRUSTER ", "").Trim();
         if (name.Length == 0) name = "THRUSTER";
         if (name.Length > 18) name = name.Substring(0, 18);
         string size = def != null ? def.Size.X + "x" + def.Size.Y : "";
-        return ("", name, size, double.NaN, 1);
+        return ("", name, size, 1);
     }
 
     internal static readonly Dictionary<long, Data> ships = new Dictionary<long, Data>();
@@ -286,7 +287,6 @@ internal static class DriveStatus
             }
             var mm = d.Sdx ? Model(o.Sub) : Plain(o.B);
             var fuel = FuelOf(o.T);
-            if (double.IsNaN(mm.Fuel)) mm.Fuel = fuel.Rate;
             if (fuel.Gas == null && !d.Sdx) cur.Electric = true;
             cur.Count++; cur.Last = i + 1;
             cur.Weight += mm.Weight;
@@ -301,7 +301,7 @@ internal static class DriveStatus
             cur.Force += now; cur.Max += working ? o.T.MaxEffectiveThrust : 0;
             double use = o.T.MaxThrust > 0 ? now / o.T.MaxThrust : 0;
             if (cur.Electric) { cur.Burn = double.NaN; if (o.T is MyThrust et) { cur.Draw += et.MaxPowerConsumption * use; d.DrawMax += et.MaxPowerConsumption; } }
-            else { cur.Burn += mm.Fuel * use; if (!double.IsNaN(mm.Fuel)) d.BurnMax += mm.Fuel; }
+            else { cur.Burn += fuel.Rate * use; if (!double.IsNaN(fuel.Rate)) d.BurnMax += fuel.Rate; }
             // SDX2's rule: every fusion drive faces the core's forward (plain main drives are picked that way already)
             if (d.Sdx && fwd != null && Vector3D.Dot(o.B.WorldMatrix.Backward, fwd.WorldMatrix.Forward) < 0.98) { cur.Aligned = false; d.DrivesOffAxis++; }
         }
