@@ -598,7 +598,7 @@ internal static class DeskCamera
     {
         if (Drawing || renderTarget == null) return;
         SpriteRedirect.Sweep();
-        var main = renderTarget.Size;
+        var main = TrueSize(renderTarget);
         Interlocked.Exchange(ref mainSize, (long)main.X << 32 | (uint)main.Y);
         var reqs = Volatile.Read(ref requests);
         if (reqs.Length == 0)
@@ -610,7 +610,7 @@ internal static class DeskCamera
         idleFrames = 0;
         try
         {
-            var size = renderTarget.Size;
+            var size = main;
             if (size.X < 64 || size.Y < 64) return;
             var format = renderTarget.Rtv.Description.Format;
             long now = Stopwatch.GetTimestamp();
@@ -631,7 +631,6 @@ internal static class DeskCamera
             }
             if (pick >= 0) Render(reqs[pick], format, size, now);
             // every frame: each ready picture onto its screen, where the screen is now
-            var rc = MyRender11.RC;
             for (int i = 0; i < reqs.Length; i++)
             {
                 var r = reqs[i];
@@ -641,8 +640,7 @@ internal static class DeskCamera
                 if (r.Panel) { ToPanel(r.Slot, f); continue; }
                 float sx = size.X / Math.Max(1f, r.Screen.X), sy = size.Y / Math.Max(1f, r.Screen.Y);
                 var vp = new MyViewport(r.Rect.X * sx, r.Rect.Y * sy, r.Rect.Width * sx, r.Rect.Height * sy);
-                rc.PixelShader.SetSamplers(0, MySamplerStateManager.StandardSamplers);
-                MyCopyToRT.Run(renderTarget, f.Texture, false, vp, true);
+                Stretch(renderTarget, f.Texture, vp);
             }
         }
         catch (Exception e) { Plugin.Log.Throttled("desk camera feed failed: " + e.Message); }
@@ -711,6 +709,34 @@ internal static class DeskCamera
 
     /// <summary>The camera picture last copied for a panel's screen (render thread), or null.</summary>
     public static IRtvTexture PanelPicture(int slot) => slot >= 0 && slot < panelPics.Length && panelReady[slot] ? panelPics[slot] : null;
+
+    /// <summary>
+    /// The real size of what's drawn on. The back buffer reports the scene's resolution instead of its own, which is smaller
+    /// while an upscaler (DLSS) or the game's dynamic resolution is on.
+    /// </summary>
+    private static Vector2I TrueSize(IRtvBindable target)
+    {
+        if (!(target.Resource is SharpDX.Direct3D11.Texture2D t)) return target.Size;
+        var d = t.Description;
+        return new Vector2I(d.Width, d.Height);
+    }
+
+    /// <summary>
+    /// The picture stretched into a part of the screen: what MyCopyToRT.Run does, drawn here because upscaler plugins (DLSS)
+    /// take every MyCopyToRT.Run onto the back buffer for the finished frame and stretch it over the whole screen.
+    /// </summary>
+    private static void Stretch(IRtvBindable target, ISrvBindable picture, MyViewport vp)
+    {
+        var rc = MyRender11.RC;
+        rc.SetBlendState(null);
+        rc.SetInputLayout(null);
+        rc.PixelShader.SetSamplers(0, MySamplerStateManager.StandardSamplers);
+        rc.PixelShader.Set(MyCopyToRT.m_stretchPs);
+        rc.SetRtv(target);
+        rc.SetDepthStencilState(MyDepthStencilStateManager.IgnoreDepthStencil);
+        rc.PixelShader.SetSrv(0, picture);
+        MyScreenPass.DrawFullscreenQuad(rc, vp);
+    }
 
     private static (int W, int H) PictureSize(Request r, Vector2I screen)
     {
