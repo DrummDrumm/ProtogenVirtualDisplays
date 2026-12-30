@@ -26,9 +26,8 @@ add a screenshot or your game log if you can (check the log for personal details
 
 ## Install
 
-Virtual Displays isn't on PluginHub yet, so build it yourself (you need the .NET 10 SDK and the game installed): run
-`Deploy-LocalDev.ps1` with the game closed, then enable **Protogen Systems - Virtual Displays** under Pulsar's local plugins
-and restart the game. Add `-Edition Legacy` if you start the game with `Legacy.exe`.
+Pulsar → Plugins → **Protogen Systems - Virtual Displays** → enable, restart the game. For a local build, run
+`Deploy-LocalDev.ps1` (with the game closed), then enable it under Pulsar's local plugins.
 
 The toolbar actions and terminal controls keep their old `Protogen_Desk*` IDs, so toolbar slots filled before still work.
 
@@ -81,7 +80,7 @@ The apps are drawn after SDX2's ships but work on any server. On SDX2 they read 
 - **Propellant:** whatever those drives burn, so hydrogen for hydrogen thrusters. Ion and atmospheric drives show the power they draw and the batteries instead.
 - **Weapons:** vanilla turrets, gatlings, autocannons, launchers, artillery and railguns, with rounds in the magazine, the railgun's charge and the turret's target.
 - **Jump drives:** their charge on Status and Fuel when the ship has any.
-- **SDX2-only rows** such as the drive signature and the one-axis drive check show only on SDX2.
+- **SDX2-only rows** such as the one-axis drive check show only on SDX2.
 - *SHIP - Status (simple):* speed, mass, battery charge, the drives' propellant, oxygen, cargo, damaged and broken blocks, dampeners, gravity and docking.
 - *POWER - Power (simple):* load against what the ship can make, battery charge, charging and discharging, time to full or empty, reactors, solar and other producers.
 - *POWER - Reactor:* the reactor console from the show: three tapered green gauges (reactor output, the ship's load and battery charge) with red readouts and warning lamps for low fuel, overload and a flat battery, beside the red containment ring. The ring's band lights round with the reactors' output (*CORE n%* above it), the arc on its left shows the fuel in the reactors and the arc on its right the batteries, there's a lamp on top for each reactor (green working, orange on with no fuel, dark off), and the core's dots are the fuel aboard, flickering faster the harder the reactors run. Below it, how long the fuel lasts at the present output (the reactors' own *Time Left*, which counts SDX2's unburnt fuel as well as pellets). It is also an LCD script (see below).
@@ -95,7 +94,7 @@ The apps are drawn after SDX2's ships but work on any server. On SDX2 they read 
   - **Side gauges:** a thin gauge beside each panel shows water, load and battery.
 - *SHIP - Ship console (power history):* the same console with a graph of the last two minutes of power load (cyan columns, orange near the limit) under a cream step line of what the ship can make, in place of the burn plan.
 - *NAV - Approach tunnel:* your flight path as cream square frames flying past toward where you're heading. They move faster the faster you go, in a blue corridor with a ship marker. Flying backwards, the frames run the other way and an amber cross marks your retrograde. Under it are lamps for dampeners, docking (blinking when a connector is ready) and landing gear, plus pills for your speed and stopping distance.
-- *DRIVES - Drive status (green):* the green engineering screen. Six ring gauges (power, reactor, water, oxygen, thrust, integrity); a panel for each main drive (SDX2 fusion drives, else the forward thrusters) with a schematic whose injectors pulse with thrust, and its thrust, force, burn (or power draw for electric drives), most force, integrity and signature range (its type off SDX2), a status log (fuel feed, whether it faces the ship's forward) and its state (*OPTIMAL*, *COLD*, *OFF*, *DAMAGED*); the batteries' charge and flow; and the drive core status with a thrust gauge, drives lit, the g they give and the water they burn. With more than four drives the panels group by model. Drive models and water burn come from the SDX2 Tools sheet; the game has no drive temperature, so it isn't shown.
+- *DRIVES - Drive status (green):* the green engineering screen. Six ring gauges (power, reactor, water, oxygen, thrust, integrity); a panel for each main drive (SDX2 fusion drives, else the forward thrusters) with a schematic whose injectors pulse with thrust, and its thrust, force, burn (or power draw for electric drives), most force, integrity and type, a status log (fuel feed, whether it faces the ship's forward) and its state (*OPTIMAL*, *COLD*, *OFF*, *DAMAGED*); the batteries' charge and flow; and the drive core status with a thrust gauge, drives lit, the g they give and the water they burn. With more than four drives the panels group by model. Drive models and water burn come from the SDX2 Tools sheet; the game has no drive temperature, so it isn't shown.
 - *WEAPONS - Weapon status:* the fire-control screen for the ship's guns: WeaponCore's (SDX2 PDCs, railguns, torpedo launchers and any other), or the vanilla ones where WeaponCore doesn't run them. A row for each gun with its rounds and state (*ARMED*, *TRACKING*, *RELOAD*, *CHARGE*, *EMPTY*, *OVERHEAT*, *OFF*, *DAMAGED*), a status column (guns tracking, magazines in the feed), the fire control (nearest target and range, guns ready, railgun charge or rounds loaded) and a turning wireframe of each gun model aboard (up to four, the most numerous first), drawn from the gun's own 3D model, vanilla or modded, with a turret's base and barrels where it is aiming; a drawn figure stands in while a model loads or when it can't be read. While a railgun charges, the wireframe becomes that railgun for 10 seconds.
 - *WEAPONS - Railgun:* a hologram of the railgun last charging (else the first): coil rings and rails that light up with its charge, glowing and flaring at the muzzle when charged, with its round, power draw, heat, mount, target and integrity. Gun state is read from WeaponCore's own objects on this PC; nothing is aimed or fired.
 - *DRIVES - Reaction monitor:* a tall drive monitor. A ladder for the reaction mass (water, % and litres) and one for the batteries' charge (% and MWh), each with markers at 75%, the level and the reserve (amber below 10% water / 20% charge); the reactor's output in 16 cells going from blue to yellow to red; a vertical strip that blinks the worst problem aboard (fuel feed dry, reactor overload, oxygen critical, reaction mass low, oxygen low, drive damaged, drive axis off, reactor load high, power load high, batteries low) or reads *STATUS: NOMINAL* / *UNDER BURN*; the water burn and how long the water lasts at it; status lamps (DRV, REA, BAT, MASS, O2, PWR, LOAD, BURN, INTG, AXIS, FEED: green fine, cyan active, amber warning, blinking red alarm); and a lamp per fusion drive, lit while it burns. Wide screens put the emblem and drives at the side.
@@ -374,7 +373,9 @@ from `Directory.Build.props`, the same as the other Protogen Systems plugins.
 
 ## Changelog
 
-- **Next:**
+- **1.1.1:**
+  - Drive screen: each drive's last row shows its TYPE (FUSION on SDX2) where it showed SIG and a signature range, and
+    the panel's footer shows the type where it showed the signal weight.
   - Offered on native Linux (Pulsar's Interim) and Proton too. On native Linux there is no second screen, which needs
     Windows; the rest is meant to work the same. Not yet tried on either: please report what you find.
   - **2nd Screen** tab: a second-screen window with its own screens, beside the 3D Star Map's, Damage Control's and

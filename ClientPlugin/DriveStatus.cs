@@ -480,7 +480,7 @@ internal static class DriveStatus
             dr != null && dr.Electric ? ("DRAW", ReactorApp.Power((float)dr.Draw), lit) : ("BURN", dr == null || double.IsNaN(dr.Burn) ? "--" : dr.Burn.ToString("0.0", C) + " L/s", lit),
             ("MAX", dr == null ? "--" : (dr.Max / 1e6).ToString(dr.Max < 1e8 ? "0.0" : "0", C) + " MN", lit),
             ("INTG", dr == null ? "--" : Pct(dr.Integ), hurt ? Warn : lit),
-            d.Sdx ? ("SIG", dr == null ? "--" : ((int)(98 * Math.Sqrt(dr.Weight * dr.Thr))).ToString() + " km", lit) : ("TYPE", dr == null ? "--" : dr.Type, lit),
+            ("TYPE", dr == null ? "--" : dr.Type, lit),
         };
         for (int r = 0; r < rows.Length; r++)
         {
@@ -510,7 +510,7 @@ internal static class DriveStatus
         // footer fields
         float fy = y + 216;
         string id = dr == null ? "-------" : (Math.Abs(dr.Id) % 10000000).ToString("0000000");
-        var fields = new (float X, float W, string S)[] { (0, 88, id), (90, 72, dr == null ? "---" : (dr.Size.Length > 0 ? dr.Size : dr.Type)), (164, 88, dr == null ? "------" : d.Sdx ? "W " + dr.Weight.ToString("0.#", C) : dr.Type) };
+        var fields = new (float X, float W, string S)[] { (0, 88, id), (90, 72, dr == null ? "---" : (dr.Size.Length > 0 ? dr.Size : dr.Type)), (164, 88, dr == null ? "------" : dr.Type) };
         foreach (var f in fields)
         {
             pen.Box(x + 6 + f.X, fy, x + 6 + f.X + f.W, fy + 16, 1, dr != null ? GM : GD);
