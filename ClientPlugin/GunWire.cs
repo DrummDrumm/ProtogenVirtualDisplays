@@ -97,7 +97,7 @@ internal static class GunWire
     private static string Resolve(string model, MyCubeBlockDefinition def)
     {
         if (string.IsNullOrEmpty(model)) return null;
-        if (Path.IsPathRooted(model)) return model;
+        if (Rooted(model)) return model;
         var mod = def?.Context?.ModPath;
         if (string.IsNullOrEmpty(mod)) return Path.Combine(MyFileSystem.ContentPath, model);
         // looked up once: on Linux that can mean reading folders
@@ -105,6 +105,10 @@ internal static class GunWire
             paths[(mod, model)] = path = Path.Combine(MwmMesh.Exists(Path.Combine(mod, model)) ? mod : MyFileSystem.ContentPath, model);
         return path;
     }
+
+    /// <summary>A full path, a Windows one (C:\...) on any system: native Linux doesn't count those as full by itself.</summary>
+    internal static bool Rooted(string path) =>
+        Path.IsPathRooted(path) || path.Length > 2 && path[1] == ':' && (path[2] == '\\' || path[2] == '/');
 
     /// <summary>A model once it's read: null while it loads (it starts loading in the background) or if it can't be read.</summary>
     private static MwmMesh Mesh(string path, out bool done)
