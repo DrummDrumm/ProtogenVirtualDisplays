@@ -513,6 +513,8 @@ internal static class DriveStatus
         var fields = new (float X, float W, string S)[] { (0, 88, id), (90, 72, dr == null ? "---" : (dr.Size.Length > 0 ? dr.Size : dr.Type)), (164, 88, dr == null ? "------" : dr.Type) };
         foreach (var f in fields)
         {
+            // SDX2 drives show their type (FUSION) once, in the TYPE row: no third footer box
+            if (d.Sdx && f.X == 164) continue;
             pen.Box(x + 6 + f.X, fy, x + 6 + f.X + f.W, fy + 16, 1, dr != null ? GM : GD);
             pen.Text(f.S, x + 10 + f.X, fy + 4, 8, dr != null ? G : GD);
         }

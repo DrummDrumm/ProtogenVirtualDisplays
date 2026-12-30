@@ -375,7 +375,7 @@ from `Directory.Build.props`, the same as the other Protogen Systems plugins.
 
 - **1.1.1:**
   - Drive screen: each drive's last row shows its TYPE (FUSION on SDX2) where it showed SIG and a signature range, and
-    the panel's footer shows the type where it showed the signal weight.
+    the panel's footer drops the signal weight.
   - Offered on native Linux (Pulsar's Interim) and Proton too. On native Linux there is no second screen, which needs
     Windows; the rest is meant to work the same. Not yet tried on either: please report what you find.
   - **2nd Screen** tab: a second-screen window with its own screens, beside the 3D Star Map's, Damage Control's and
