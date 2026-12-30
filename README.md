@@ -261,7 +261,7 @@ to the settings file when the window closes. It has four tabs, laid out like the
   clicks, a long press goes back and dragging up or down scrolls; touches never reach the game. The layout is shared, so Damage Control's 2nd Screen tab shows and changes it too. On the window, clicks and the wheel work on the
   screens as on the HUD. Its screens are drawn as plain shapes and text with Windows' own fonts: camera and Target View
   pictures, and images from files, show only in game. Its close button hides it (its button in the row brings it back). It needs a
-  monitor besides the game's: without one it stays closed and the setting is kept, so it opens by itself once another is connected. Not on Linux.
+  monitor besides the game's: without one it stays closed and the setting is kept, so it opens by itself once another is connected. Not on native Linux.
 - **Help:** short instructions for getting started, every seat its own, the Screens and HUD tabs, the apps, distance and drawing,
   camera feeds and frame rate, the other plugins, the keys and commands, and what to check when something's wrong.
 
@@ -375,6 +375,8 @@ from `Directory.Build.props`, the same as the other Protogen Systems plugins.
 ## Changelog
 
 - **Next:**
+  - Offered on native Linux (Pulsar's Interim) and Proton too. On native Linux there is no second screen, which needs
+    Windows; the rest is meant to work the same. Not yet tried on either: please report what you find.
   - **2nd Screen** tab: a second-screen window with its own screens, beside the 3D Star Map's, Damage Control's and
     Docking Solutions' on one monitor, and a preview that sets up all of their windows: places and sizes by hand, Reset
     layout, and Edit layout on the second screen itself, by mouse or touch (two fingers size a window). The windows and

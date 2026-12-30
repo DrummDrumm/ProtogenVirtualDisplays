@@ -97,7 +97,7 @@ internal static class GunWire
         if (string.IsNullOrEmpty(model)) return null;
         if (Path.IsPathRooted(model)) return model;
         var mod = def?.Context?.ModPath;
-        if (!string.IsNullOrEmpty(mod) && File.Exists(Path.Combine(mod, model))) return Path.Combine(mod, model);
+        if (!string.IsNullOrEmpty(mod) && MwmMesh.Exists(Path.Combine(mod, model))) return Path.Combine(mod, model);
         return Path.Combine(MyFileSystem.ContentPath, model);
     }
 

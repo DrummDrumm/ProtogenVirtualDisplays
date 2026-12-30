@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using VRage.FileSystem;
 
 namespace ProtogenVirtualDisplays;
 
@@ -32,7 +33,7 @@ internal sealed class MwmMesh
         lock (cache)
         {
             if (cache.TryGetValue(path, out var m)) return m;
-            try { m = File.Exists(path) ? Read(path) : null; } catch { m = null; }
+            try { m = Exists(path) ? Read(path) : null; } catch { m = null; }
             cache[path] = m;
             return m;
         }
@@ -40,9 +41,22 @@ internal sealed class MwmMesh
 
     public static void ClearCache() { lock (cache) cache.Clear(); }
 
+    /// <summary>Whether a model file is there. The game writes its model paths with backslashes and any letter case: where the
+    /// system can't open one as written (native Linux), the game's own file system finds the file.</summary>
+    public static bool Exists(string path) => File.Exists(path) || MyFileSystem.FileExists(path);
+
+    private static byte[] Bytes(string path)
+    {
+        if (File.Exists(path)) return File.ReadAllBytes(path);
+        using var file = MyFileSystem.OpenRead(path) ?? throw new FileNotFoundException(path);
+        using var all = new MemoryStream();
+        file.CopyTo(all);
+        return all.ToArray();
+    }
+
     private static MwmMesh Read(string path, int depth = 0)
     {
-        using var r = new BinaryReader(new MemoryStream(File.ReadAllBytes(path)));
+        using var r = new BinaryReader(new MemoryStream(Bytes(path)));
         r.ReadString();                                   // "Debug"
         int n = r.ReadInt32(); int version = 0;
         for (int i = 0; i < n; i++)
@@ -63,11 +77,12 @@ internal sealed class MwmMesh
             if (asset.Length == 0) return null;
             if (!asset.EndsWith(".mwm", StringComparison.OrdinalIgnoreCase)) asset += ".mwm";
             // beside this file, else from the folder that holds this file's Models folder
-            string beside = Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileName(asset));
-            if (File.Exists(beside)) return Read(beside, depth + 1);
-            int at = path.LastIndexOf(@"\Models\", StringComparison.OrdinalIgnoreCase);
-            string rooted = at < 0 ? "" : Path.Combine(path.Substring(0, at), asset);
-            return rooted.Length > 0 && File.Exists(rooted) ? Read(rooted, depth + 1) : null;
+            string from = path.Replace('\\', Path.DirectorySeparatorChar);
+            string beside = Path.Combine(Path.GetDirectoryName(from) ?? "", Path.GetFileName(asset));
+            if (Exists(beside)) return Read(beside, depth + 1);
+            int at = from.LastIndexOf(Path.DirectorySeparatorChar + "Models" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            string rooted = at < 0 ? "" : Path.Combine(from.Substring(0, at), asset);
+            return rooted.Length > 0 && Exists(rooted) ? Read(rooted, depth + 1) : null;
         }
 
         r.BaseStream.Seek(vAt, SeekOrigin.Begin); r.ReadString();
